@@ -127,3 +127,4 @@ Briefly describe alternatives that were rejected and why.
 | [072](./072-redmine-6-fallbacks-for-open-color-variables.md) | Redmine 6 fallbacks for Open Color variables in plugin stylesheets | Accepted |
 | [073](./073-issue-form-aids-reattach-on-rerender.md) | Re-attach the issue form aids on every re-render of #all_attributes | Accepted |
 | [074](./074-ruby-llm-2-2-connection-error-classification.md) | Classify LLM network failures with RubyLLM::ConnectionError | Accepted |
+| [075](./075-time-entry-tool-damaged-text-and-closed-projects.md) | Replace damaged text in the time entry listing and keep the closed-project access rule | Accepted |

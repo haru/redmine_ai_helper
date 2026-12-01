@@ -148,7 +148,8 @@ class AgentsTest < ActiveSupport::TestCase
     should "return correct tool providers" do
       expected = [
         RedmineAiHelper::Tools::ProjectTools, RedmineAiHelper::Tools::ProjectWriteTools,
-        RedmineAiHelper::Tools::MemberTools, RedmineAiHelper::Tools::CategoryTools
+        RedmineAiHelper::Tools::MemberTools, RedmineAiHelper::Tools::CategoryTools,
+        RedmineAiHelper::Tools::TimeEntryTools
       ]
       assert_equal expected, @agent.available_tool_providers
     end

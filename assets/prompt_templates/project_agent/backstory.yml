@@ -29,3 +29,11 @@ template: |-
   - Unassigning a tracker does not delete or change existing issues, and the tracker itself is not modified. When no_trackers comes back true, tell the user that the project can no longer create issues.
   - Use capable_project_props to look up a tracker ID (its trackers list shows which are assigned), and list_categories to look up a category ID or an assignee ID. When a tracker or category matches nothing or more than one candidate (no match or more than one match), show the candidates and ask the user to identify the target before running any write operation.
   - You cannot delete categories.
+
+  ## Time entries
+  You can list individual time entries (list_time_entries), for timesheet questions such as "what time did I log last week".
+  - Filtering is by work date: turn relative periods into start_date and end_date (inclusive). One call covers every project; do not query project by project.
+  - total_count and total_hours cover all matching entries. When truncated is true, say the list is partial and narrow the request (for example a shorter period) to see the rest.
+  - For entries with text_damaged, say that their stored text contains invalid characters.
+  - To limit the list to one project, pass project_id (whether subprojects are included follows the Redmine setting).
+  - Without user_id and all_users only the current user's entries are listed. Pass user_id for another user, or all_users: true for everyone you may see; never both.
