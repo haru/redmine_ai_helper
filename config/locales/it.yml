@@ -5,7 +5,11 @@ it:
   label_ai_helper_input_newline: "Premi Shift + Invio per andare a capo."
   label_ai_helper_custom_command_hint: "Digita '/' per usare i comandi personalizzati."
   label_ai_helper_start_new_chat: "Avvia una nuova chat"
+  label_ai_helper_popup_open: "Apri in un popup"
+  label_ai_helper_popup_close: "Chiudi popup"
+  label_ai_helper_citations: "Fonti"
   label_ai_helper_free_input_option: "Altro (inserisci manualmente)"
+  label_ai_helper_read_only_suffix: " (Sola lettura)"
   ai_helper_summary: "Riepiloga con AI Helper"
   ai_helper_similar_issues: "Trova ticket simili con AI Helper"
   ai_helper_find_similar_issues: "Trova ticket simili"
@@ -19,10 +23,13 @@ it:
   ai_helper_scope_with_subprojects: "Includi sottoprogetti"
   ai_helper_scope_all_projects: "Tutti i progetti"
   ai_helper_text_summary_generated_time: "Generato il %{time}"
+  ai_helper_summary_generation_failed: "Impossibile generare il riepilogo"
   ai_helper_error_occurred: "Si è verificato un errore"
   permission_view_ai_helper: "Visualizza AI Helper"
   permission_settings_ai_helper: "Impostazioni progetto"
   permission_delete_ai_helper_health_reports: "Elimina report di salute"
+  permission_edit_ai_helper_health_reports: "Modifica report di salute"
+  field_health_report: "Contenuto del report"
   label_ai_helper_error: "Errore"
   label_ai_helper_health_report_history: "Storico report"
   label_ai_helper_health_report_detail: "Dettaglio report"
@@ -34,6 +41,58 @@ it:
   ai_helper:
     vector_search:
       embedding_dimension: "Dimensione"
+      qdrant_server: "Server Qdrant (database vettoriale)"
+      qdrant_server_description: "L'URI e la chiave API qui sotto servono per la connessione al server del database vettoriale Qdrant, non al LLM. Per usare la ricerca vettoriale è necessario configurare separatamente un server Qdrant."
+      qdrant_api_key_description: "Lascia vuoto se sul server Qdrant non è configurata l'autenticazione con chiave API."
+
+      messages:
+        invalid_uri: "L'URI di Qdrant deve essere un URL http o https valido."
+        unexpected_response: "Il server non ha risposto come un server Qdrant. Controlla l'URI di Qdrant."
+        vector_model_profile_required: "Seleziona un profilo modello per la ricerca vettoriale."
+        model_profile_required: "Seleziona un profilo modello nella scheda Modello."
+        model_profile_not_found: "Il profilo modello selezionato non è stato trovato."
+        embedding_timeout: "Nessuna risposta entro %{seconds} secondi."
+        unexpected_embedding_response: "Non è stato restituito alcun vettore di embedding. Controlla il nome del modello di embedding."
+
+    settings:
+      tab_general: "Generale"
+      tab_model: "Modello"
+      tab_vector: "Ricerca vettoriale"
+      web_search_unsupported_profile: "Il profilo modello attuale non supporta la ricerca web, quindi la ricerca web non viene utilizzata."
+      tab_channels: "Integrazioni chat"
+
+    chat_channel:
+      adapters:
+        slack: "Slack"
+        discord: "Discord"
+      settings:
+        enabled: "Abilita"
+        app_token: "App Token"
+        bot_token: "Bot Token"
+        redmine_user: "Account di esecuzione"
+        redmine_user_info: "Tutte le domande provenienti dallo strumento di chat vengono elaborate con i permessi di questo utente Redmine. Limita i ruoli di questo account per restringere ciò che il gateway può fare."
+        default_project: "Progetto predefinito"
+        webhook_url: "URL del webhook"
+        webhook_url_info: "Registra questo URL nel servizio esterno affinché possa inviare messaggi a questa integrazione."
+        bindings: "Associazioni dei canali"
+        adapter: "Strumento di chat"
+        channel_id: "ID canale"
+        channel_name: "Nome canale"
+        add_binding: "Aggiungi associazione"
+        restart_notice: "È necessario riavviare il gateway chat affinché le modifiche alle impostazioni abbiano effetto"
+        close_help: "Chiudi guida"
+      errors:
+        service_account_not_configured: "Per questa integrazione chat non è configurato alcun account di esecuzione attivo, quindi non è stato possibile elaborare la richiesta. Chiedi all'amministratore di configurare l'account di esecuzione."
+        service_account_unavailable: "L'account di esecuzione configurato è stato eliminato o disattivato, quindi non è stato possibile elaborare la richiesta. Chiedi all'amministratore di riconfigurare l'account di esecuzione."
+        default_project_not_configured: "Per questa integrazione chat non è configurato alcun progetto predefinito. Chiedi all'amministratore di configurarlo."
+        module_disabled: "Il modulo AI Helper è disabilitato per il progetto associato."
+        processing_failed: "Si è verificato un errore durante la generazione della risposta. Controlla il log di AI Helper per i dettagli."
+        answer_delivery_failed: "La risposta è stata generata ma non è stato possibile pubblicarla in questo thread, quindi potrebbe mancare o essere troncata. Controlla il log di AI Helper per i dettagli."
+        history_unavailable: "Non è stato possibile recuperare i messaggi recenti di questa conversazione, quindi la risposta seguente non ne tiene conto."
+        empty_answer: "Non è stato possibile fornire una risposta."
+      context:
+        label: "Importato dal canale di chat"
+
     notice_sub_issues_added: "I sotto-ticket sono stati aggiunti"
     error_invalid_assignee: "Assegnatario non valido per '%{subject}' - l'utente non è autorizzato per questo tracker"
     error_empty_issue_summary: "Il modello AI ha restituito un riepilogo vuoto. Questo può accadere se il modello esaurisce i token durante il ragionamento; valuta di aumentare max_tokens nel profilo del modello."
@@ -52,6 +111,15 @@ it:
       no_report_available: "Nessun report di salute disponibile per l'esportazione PDF"
       report_content: "Contenuto del report di salute"
 
+    health_report_edit:
+      edited: "Modificato"
+      edited_by_on_html: "Modificato da %{user} il %{time}"
+      show_original: "Mostra originale"
+      show_current: "Mostra versione modificata"
+      original_notice: "Questo è il contenuto originale generato dall'AI."
+      conflict_hint: "Ricarica la pagina per ottenere la versione più recente. Il tuo testo resta nell'editor, quindi copialo prima di ricaricare."
+      save_failed: "Impossibile salvare il report. Il tuo testo resta nell'editor; riprova."
+
     health_report_comparison:
       compare_button: "Confronta report"
       comparison_column: "Confronto"
@@ -62,6 +130,40 @@ it:
       placeholder: "L'analisi del confronto parte automaticamente"
       analysis_title: "Analisi del confronto"
       error_select_two_reports: "Seleziona due report diversi da confrontare"
+
+    health_report_chart:
+      types:
+        status: "Ticket per stato"
+        tracker: "Ticket per tracker"
+        priority: "Ticket per priorità"
+        assignee: "Ticket per assegnatario"
+        open_closed: "Ticket aperti e chiusi"
+        progress: "Distribuzione dell'avanzamento"
+      periods:
+        last_week: "Ultima settimana"
+        last_month: "Ultimo mese"
+        all_time: "Analisi dell'intero periodo"
+        recent: "Attività recente"
+      items:
+        not_started: "Non iniziati"
+        in_progress: "In corso"
+        completed: "Completati"
+        other: "Altri"
+      errors:
+        invalid_arguments: "La sintassi della direttiva del grafico non è valida"
+        unknown_type: "Tipo di grafico \"%{type}\" sconosciuto"
+        metrics_unavailable: "Questo report non contiene dati sulle metriche raccolte"
+        unknown_target: "Il target \"%{target}\" non è incluso nei dati sulle metriche di questo report"
+        data_missing: "I dati sulle metriche di questo report non contengono i valori necessari per questo grafico"
+        comparison: "Non è possibile disegnare grafici in un report di confronto"
+      unavailable: "Impossibile disegnare il grafico: "
+      item_label: "%{name} (%{count})"
+      tile_summary: "%{closed} chiusi su %{total} (%{rate}%%)"
+      draw_failed: "Non è stato possibile disegnare il grafico."
+      help:
+        title: "Direttive per i grafici"
+        syntax: "Scrivi la direttiva di un grafico su una sola riga, preceduta e seguita da una riga vuota: {{ai_helper_chart(type, version=<version_id>)}} oppure {{ai_helper_chart(type, period=<period>)}}. Non inserirla in tabelle, elenchi o blocchi di codice. Non è necessario copiare i numeri nel testo."
+        targets: "Target disponibili in questo report"
 
     generate_issue_reply:
       title: "Crea una bozza di commento con AI Helper"
@@ -97,6 +199,10 @@ it:
       invalid_context_type: "context_type non valido. Deve essere 'description' o 'note'"
       issue_not_in_project: "Il ticket non appartiene al progetto specificato"
       issue_required_for_note: "Il ticket è obbligatorio per il completamento delle note"
+      invalid_journal_id: "journal_id deve essere un numero intero"
+      journal_requires_note: "journal_id richiede context_type 'note'"
+      journal_not_in_issue: "Nota non trovata nel ticket specificato"
+      journal_not_editable: "Non sei autorizzato a modificare questa nota"
 
     autocompletion:
       loading: "Generazione suggerimenti AI..."
@@ -247,6 +353,15 @@ it:
         project_required: "I comandi di progetto richiedono un progetto"
 
   activerecord:
+    errors:
+      models:
+        ai_helper_chat_adapter_setting:
+          attributes:
+            redmine_user_name:
+              invalid: "non corrisponde ad alcun utente"
+            default_project_id:
+              blank: "non può essere vuoto"
+
     models:
       ai_helper_model_profile: "Profilo modello"
       ai_helper_setting: "Impostazioni AI Helper"
@@ -262,6 +377,7 @@ it:
         base_uri: "URI base"
         http_proxy: "Proxy HTTP"
         max_tokens: "Numero massimo di token"
+        prompt_caching_enabled: "Cache dei prompt"
 
       ai_helper_setting:
         model_profile_id: "Profilo modello"
@@ -283,12 +399,14 @@ it:
         mcp_server_enabled: "Abilita server MCP"
         send_user_id_enabled: "Invia ID utente al LLM"
         send_user_id_enabled_description: "Se abilitato, l'ID utente interno di Redmine viene inviato al provider LLM. Questo consente il tracciamento di statistiche per utente a valle (es. LiteLLM). Valuta le implicazioni sulla privacy prima di abilitare."
-        read_only_mode: "Read-only mode"
-        read_only_mode_description: "When enabled, the AI Helper chat cannot create, update, or delete any data (issues, wiki pages, comments, etc.). External MCP server integration is also disabled."
-        all_projects_scope: "Target all projects"
-        all_projects_scope_description: "When enabled, projects without the AI Helper module also become targets for reading and updating data from the chat, chat gateways, and the MCP server, and are eligible for vector registration. AI Helper UI elements are still shown only in projects with the module enabled, and Redmine permissions of the requesting user always apply."
-        log_access_enabled: "Allow log file access"
-        log_access_enabled_description: "When enabled, administrators can read the Redmine application log and the AI Helper log from the chat and the MCP server. The log contents are sent to the configured LLM provider, or to the MCP client when read through the MCP server. Log files may contain personal or sensitive information, so enable this only when needed."
+        read_only_mode: "Modalità sola lettura"
+        read_only_mode_description: "Se abilitato, la chat di AI Helper non può creare, aggiornare o eliminare alcun dato (ticket, pagine Wiki, commenti, ecc.). Anche l'integrazione con server MCP esterni è disabilitata."
+        all_projects_scope: "Includi tutti i progetti"
+        all_projects_scope_description: "Se abilitato, anche i dati dei progetti senza il modulo AI Helper possono essere letti e aggiornati e vengono inviati al LLM. Se disabilitato, i dati dei progetti senza il modulo AI Helper non possono essere letti né aggiornati."
+        log_access_enabled: "Consenti l'accesso ai file di log"
+        log_access_enabled_description: "Se abilitato, gli amministratori possono leggere il log dell'applicazione Redmine e il log di AI Helper dalla chat e dal server MCP. Il contenuto dei log viene inviato al provider LLM configurato, oppure al client MCP se letto tramite il server MCP. I file di log possono contenere informazioni personali o sensibili: abilita questa opzione solo quando necessario."
+        web_search_enabled: "Abilita ricerca web"
+        web_search_enabled_description: "Se abilitato, la chat può effettuare ricerche sul web tramite il provider LLM e mostrare le fonti della risposta. La domanda e il contenuto di ticket, pagine Wiki e altri dati visualizzati potrebbero essere inviati al provider LLM e al suo motore di ricerca come termini di ricerca. Disponibile con i profili modello OpenAI (modelli che usano la Responses API), Anthropic e Gemini."
 
       ai_helper_project_setting:
         issue_draft_instructions: "Istruzioni per la generazione dei commenti ai ticket"
@@ -304,5 +422,8 @@ it:
         prompt: "Prompt"
         description: "Descrizione"
         user_scope: "Ambito"
+
+      ai_helper_chat_adapter_setting:
+        default_project_id: "Progetto predefinito"
 
   field_id: "ID"
