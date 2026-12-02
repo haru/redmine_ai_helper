@@ -41,24 +41,10 @@ enabled is denied, so its hours are missing from the list and from the totals, w
 from the "Spent time" page. Including them, or reporting that hours were left out, was rejected by
 the user (S066). See [All-Projects Data-Access Scope](./all-projects-data-access-scope.md).
 
-## Damaged text
-
-One string that is not valid UTF-8 makes JSON generation fail for the whole answer. This tool alone
-replaces invalid sequences with U+FFFD in every returned string and sets `text_damaged` on the
-entry; stored data and loaded records are unchanged. It is a recorded exception to the no-fallback
-rule (ADR-075) (S066).
-
-- Bytes are read as UTF-8 whatever their label, so valid text comes back unmarked (S066).
-- Rejected: raising, guessing a source encoding, and cleaning every result in `ToolAdapter` (S066).
-- Other tools still fail on the same values (S066).
-
 ## Gotchas
 
 - `TimeEntry#hours` returns a Rational, which JSON renders as a string such as `"23/60"`; convert
   with `to_f.round(2)` (S066).
-- A user name must be cleaned attribute by attribute: joining non-ASCII binary and UTF-8 parts raises before
-  the composed name can be cleaned (S066).
-- `User#name` without an argument is memoized and `dup` keeps the memo, so the copy is formatted with
-  an explicit format (S066).
-- Only SQLite stores invalid bytes; PostgreSQL and MySQL reject them on write, so the stored-data
-  test runs on SQLite only (S066).
+- Only identifiers and names of linked records are returned, never whole records: a column that Redmine does
+  not define (a binary column added to the issues table) makes `list_project_activities` fail on
+  JSON conversion, and this tool never reads it (issue #586) (S066).

@@ -632,7 +632,7 @@ class TimeEntryToolsTest < ActiveSupport::TestCase
 
       entry = list[:time_entries].first
 
-      assert_equal %i[id spent_on hours user project issue activity comments text_damaged], entry.keys
+      assert_equal %i[id spent_on hours user project issue activity comments], entry.keys
       assert_equal %i[id name], entry[:user].keys
       assert_equal %i[id name], entry[:project].keys
       assert_equal %i[id subject], entry[:issue].keys
@@ -703,7 +703,7 @@ class TimeEntryToolsTest < ActiveSupport::TestCase
     end
 
     should "send the contract description to the model" do
-      assert_equal "List individual time entries (timesheet), for questions such as \"what time did I log last week\". Dates filter on the work date (spent_on), not on when the entry was recorded; start_date and end_date are inclusive. Without project_id, one call covers all projects whose data AI Helper may access. Without user_id and all_users, only the current user's entries are returned. Closed projects that AI Helper may not access are missing from the list and the totals. At most 100 entries are returned, newest work date first; total_count and total_hours cover all matching entries, and truncated tells whether the list is partial. text_damaged marks an entry whose stored text had invalid characters, shown as U+FFFD.",
+      assert_equal "List individual time entries (timesheet), for questions such as \"what time did I log last week\". Dates filter on the work date (spent_on), not on when the entry was recorded; start_date and end_date are inclusive. Without project_id, one call covers all projects whose data AI Helper may access. Without user_id and all_users, only the current user's entries are returned. Closed projects that AI Helper may not access are missing from the list and the totals. At most 100 entries are returned, newest work date first; total_count and total_hours cover all matching entries, and truncated tells whether the list is partial.",
         tool_class.description
     end
 
@@ -745,8 +745,7 @@ class TimeEntryToolsTest < ActiveSupport::TestCase
             "project" => { "id" => 1, "name" => "eCookbook" },
             "issue" => { "id" => 3, "subject" => Issue.find(3).subject },
             "activity" => { "id" => 9, "name" => "Design" },
-            "comments" => "Review",
-            "text_damaged" => false
+            "comments" => "Review"
           }
         ],
         "total_count" => 1,
@@ -761,26 +760,6 @@ class TimeEntryToolsTest < ActiveSupport::TestCase
 
       assert_equal true, response[:isError]
       assert_equal "start_date must be a valid date in YYYY-MM-DD format", response[:content].first[:text]
-    end
-
-    should "return a stored damaged comment through MCP without changing it" do
-      connection = ActiveRecord::Base.connection
-      skip "only SQLite stores invalid bytes" unless connection.adapter_name.match?(/sqlite/i)
-
-      damaged = log_time(spent_on: "2026-11-30")
-      clean = log_time(spent_on: "2026-11-29")
-      connection.execute("UPDATE time_entries SET comments = CAST(X'636974E0' AS TEXT) WHERE id = #{damaged.id.to_i}")
-      assert_not TimeEntry.find(damaged.id).comments.valid_encoding?, "the stored comment must be damaged"
-
-      response = call_mcp(start_date: "2026-11-29", end_date: "2026-11-30")
-
-      assert_equal false, response[:isError], response[:content].inspect
-      entries = JSON.parse(response[:content].first[:text])["time_entries"]
-      assert_equal([ damaged.id, clean.id ], entries.map { |entry| entry["id"] })
-      assert_equal([ "cit\uFFFD", "Work" ], entries.map { |entry| entry["comments"] })
-      assert_equal([ true, false ], entries.map { |entry| entry["text_damaged"] })
-      assert_equal "636974E0",
-        connection.select_value("SELECT hex(comments) FROM time_entries WHERE id = #{damaged.id.to_i}")
     end
   end
 end
