@@ -156,6 +156,56 @@ class ProjectAgentTest < ActiveSupport::TestCase
       end
     end
 
+    context "time entry tools" do
+      setup do
+        @previous_user = User.current
+        User.current = User.find(1)
+      end
+
+      teardown do
+        User.current = @previous_user
+      end
+
+      should "include TimeEntryTools in available_tool_providers" do
+        assert_includes @agent.available_tool_providers, RedmineAiHelper::Tools::TimeEntryTools
+      end
+
+      should "keep list_time_entries in read-only mode" do
+        AiHelperSetting.stubs(:read_only_mode?).returns(true)
+        names = @agent.available_tool_classes.map { |tc| tc.new.name }
+
+        assert(names.any? { |name| name.end_with?("--list_time_entries") })
+      end
+
+      should "describe the time entry listing in both backstories" do
+        backstory = backstory_in(:en)
+        backstory_ja = backstory_in(:ja)
+        %w[list_time_entries total_hours truncated].each do |term|
+          assert_match(/#{term}/, backstory)
+          assert_match(/#{term}/, backstory_ja)
+        end
+      end
+
+      should "describe the project filter in the time entry section of both backstories" do
+        { en: "## Time entries", ja: "## 作業時間" }.each do |locale, heading|
+          section = backstory_in(locale)[/^#{heading}$.*?(?=^## |\z)/m]
+
+          assert_not_nil section, "section #{heading} must exist"
+          assert_includes section, "project_id"
+        end
+      end
+
+      should "describe the user filters in the time entry section of both backstories" do
+        { en: "## Time entries", ja: "## 作業時間" }.each do |locale, heading|
+          section = backstory_in(locale)[/^#{heading}$.*?(?=^## |\z)/m]
+
+          assert_not_nil section, "section #{heading} must exist"
+          assert_includes section, "user_id"
+          assert_includes section, "all_users"
+        end
+      end
+    end
+
     context "project_health_report" do
       setup do
         @project = Project.find(1)

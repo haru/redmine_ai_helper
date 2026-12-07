@@ -14,6 +14,18 @@ FactoryBot.define do
     is_public { true }
   end
 
+  # Tests using this factory load the :projects, :users and :enumerations fixtures.
+  # A given issue must belong to the entry's project.
+  factory :time_entry do
+    project { Project.find(1) }
+    user { User.find(2) }
+    author { user }
+    activity { TimeEntryActivity.find(9) }
+    hours { 1.0 }
+    spent_on { Date.new(2026, 11, 30) }
+    comments { "Work" }
+  end
+
   factory :ai_helper_chat_adapter_setting do
     channel_type { "slack" }
     enabled { false }
