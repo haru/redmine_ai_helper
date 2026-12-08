@@ -12,6 +12,7 @@ class AiHelperController < ApplicationController
   include ActionController::Live
   include RedmineAiHelper::Logger
   include AiHelper::Streaming
+  include AiHelper::SubIssueCreation
   include AiHelperHelper
   include RedmineAiHelper::Export::PDF::ProjectHealthPdfHelper
   # include_all_helpers is off in Redmine, so the health report view needs
@@ -36,6 +37,7 @@ class AiHelperController < ApplicationController
   before_action :find_project, except: [ :issue_summary, :wiki_summary, :generate_issue_summary, :generate_wiki_summary, :generate_issue_reply, :generate_sub_issues, :add_sub_issues, :similar_issues ]
   before_action :find_user, :create_session, :find_conversation, except: [ :api_create_health_report ]
   before_action :authorize
+  before_action :authorize_sub_issue_creation, only: [ :generate_sub_issues, :add_sub_issues ]
 
   # Display the chat form in the sidebar
   # @return [void]
@@ -245,8 +247,7 @@ class AiHelperController < ApplicationController
     instructions = data["instructions"]
     subissues = llm.generate_sub_issues(issue: @issue, instructions: instructions)
 
-    trackers = @issue.allowed_target_trackers
-    trackers = trackers.reject do |tracker|
+    trackers = addable_trackers.reject do |tracker|
       @issue.tracker_id != tracker.id && tracker.disabled_core_fields.include?("parent_issue_id")
     end
     trackers_options_for_select = trackers.collect { |t| [ t.name, t.id ] }
@@ -273,6 +274,11 @@ class AiHelperController < ApplicationController
       next unless issue_param[:check]
 
       issue = build_sub_issue_from_param(issue_param)
+
+      unless addable_trackers.exists?(id: issue.tracker_id)
+        flash[:error] = l("ai_helper.error_sub_issue_tracker_not_allowed", subject: issue.subject)
+        redirect_to issue_path(@issue) and return # rubocop:disable Lint/NonLocalExitFromIterator
+      end
 
       unless apply_assignee_to_sub_issue(issue, issue_param)
         flash[:error] = l("ai_helper.error_invalid_assignee", subject: issue.subject)
@@ -736,29 +742,6 @@ class AiHelperController < ApplicationController
     return unless report
 
     response.stream.write("event: health_report_saved\ndata: {\"report_id\": #{report.id}}\n\n")
-  end
-
-  def build_sub_issue_from_param(issue_param)
-    issue = Issue.new
-    issue.author = User.current
-    issue.project = @issue.project
-    issue.parent_id = @issue.id
-    issue.subject = issue_param[:subject]
-    issue.description = issue_param[:description]
-    issue.tracker_id = issue_param[:tracker_id]
-    issue.fixed_version_id = issue_param[:fixed_version_id] if issue_param[:fixed_version_id].present?
-    issue
-  end
-
-  def apply_assignee_to_sub_issue(issue, issue_param)
-    return true if issue_param[:assigned_to_id].blank?
-
-    assignee_id = issue_param[:assigned_to_id].to_i
-    tracker = Tracker.find_by(id: issue.tracker_id)
-    return false unless tracker && @issue.project.assignable_users(tracker).exists?(assignee_id)
-
-    issue.assigned_to_id = assignee_id
-    true
   end
 
   def validate_completion_input(data, context_type)

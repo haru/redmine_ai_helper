@@ -192,6 +192,23 @@ class IssueToolsTest < ActiveSupport::TestCase
         assert_nil response[:issue_id]
       end
 
+      should "reject a tracker the user may not add issues with" do
+        role = Role.new(name: "Validate role", permissions: %i[view_ai_helper view_issues add_issues])
+        role.set_permission_trackers(:add_issues, [ 2 ])
+        role.save!
+        user = User.generate!
+        Member.create!(principal: user, project: Project.find(1), roles: [ role ])
+        previous_user = User.current
+        User.current = user
+
+        error = assert_raises(RuntimeError) do
+          @provider.validate_new_issue(project_id: 1, tracker_id: 1, status_id: 1, subject: "test issue")
+        end
+        assert_match(/tracker 1 is not allowed/, error.message)
+      ensure
+        User.current = previous_user if previous_user
+      end
+
       should "return error with invalid project" do
         assert_raises(RuntimeError, "Validation failed") do
           @provider.validate_new_issue(project_id: 999, tracker_id: 1, status_id: 1, subject: "test issue", description: "test description")

@@ -3,7 +3,8 @@ require "redmine_ai_helper/agents/issue_read_agent"
 
 class RedmineAiHelper::Agents::IssueReadAgentTest < ActiveSupport::TestCase
   include RedmineAiHelper::TestSupport::ConnectionErrors
-  fixtures :projects, :users, :issues, :issue_statuses, :trackers, :enumerations
+  fixtures :projects, :users, :issues, :issue_statuses, :trackers, :enumerations,
+           :roles, :members, :member_roles, :enabled_modules
 
   context "IssueReadAgent" do
     setup do
@@ -459,6 +460,20 @@ class RedmineAiHelper::Agents::IssueReadAgentTest < ActiveSupport::TestCase
         subissues = @agent.generate_sub_issues_draft(issue: issue, instructions: "Create sub issues based on this issue.")
 
         assert subissues
+      end
+    end
+
+    context "generate_sub_issues_draft authorization" do
+      should "deny a user without manage_subtasks and not call the LLM" do
+        role = Role.create!(name: "No subtasks", permissions: %i[view_issues add_issues])
+        user = User.generate!
+        Member.create!(principal: user, project: @project, roles: [ role ])
+        User.current = user
+        @agent.expects(:structured_chat).never
+
+        result = @agent.generate_sub_issues_draft(issue: Issue.find(1))
+
+        assert_equal "Permission denied", result
       end
     end
 

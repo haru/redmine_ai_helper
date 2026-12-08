@@ -101,6 +101,7 @@ module RedmineAiHelper
       def generate_sub_issues_draft(issue:, instructions: nil)
         return "Permission denied" unless issue.visible?
         return "Permission denied" unless User.current.allowed_to?(:add_issues, issue.project)
+        return "Permission denied" unless User.current.allowed_to?(:manage_subtasks, issue.project)
 
         prompt = load_prompt("issue_read_agent/sub_issues_draft")
         json_schema = {

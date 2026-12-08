@@ -3045,6 +3045,143 @@ class AiHelperControllerTest < ActionController::TestCase
       end
     end
 
+    context "sub-issue authorization" do
+      should "refuse to add sub-issues without add_issues" do
+        sign_in_project_member(%i[manage_subtasks])
+
+        assert_no_difference "Issue.count" do
+          post_add_sub_issues(1)
+        end
+
+        assert_response :forbidden
+      end
+
+      should "refuse to generate sub-issues without add_issues and not call the LLM" do
+        sign_in_project_member(%i[manage_subtasks])
+        RedmineAiHelper::Llm.any_instance.expects(:generate_sub_issues).never
+
+        post_generate_sub_issues
+
+        assert_response :forbidden
+      end
+
+      should "let a member with add_issues and manage_subtasks add a sub-issue" do
+        sign_in_project_member(%i[add_issues manage_subtasks])
+
+        assert_difference "Issue.where(parent_id: 1).count", 1 do
+          post_add_sub_issues(1)
+        end
+
+        assert_redirected_to issue_path(Issue.find(1))
+      end
+
+      context "without manage_subtasks" do
+        setup do
+          sign_in_project_member(%i[add_issues])
+        end
+
+        should "refuse to add sub-issues" do
+          assert_no_difference "Issue.count" do
+            post_add_sub_issues(1)
+          end
+
+          assert_response :forbidden
+        end
+
+        should "refuse to generate sub-issues and not call the LLM" do
+          RedmineAiHelper::Llm.any_instance.expects(:generate_sub_issues).never
+
+          post_generate_sub_issues
+
+          assert_response :forbidden
+        end
+      end
+
+      context "with add_issues limited to tracker 2" do
+        setup do
+          @role = sign_in_project_member(%i[add_issues manage_subtasks], add_issue_tracker_ids: [ 2 ])
+        end
+
+        should "reject a draft of a tracker that is not allowed" do
+          assert_no_difference "Issue.count" do
+            post_add_sub_issues(1)
+          end
+
+          assert_tracker_not_allowed("Draft 1")
+        end
+
+        should "add a draft of the allowed tracker" do
+          assert_difference "Issue.where(parent_id: 1, tracker_id: 2).count", 1 do
+            post_add_sub_issues(2)
+          end
+
+          assert_redirected_to issue_path(Issue.find(1))
+        end
+
+        should "keep the earlier draft and stop at the one that is not allowed" do
+          assert_difference "Issue.count", 1 do
+            post_add_sub_issues(2, 1)
+          end
+
+          assert_tracker_not_allowed("Draft 2")
+        end
+
+        should "reject a tracker that does not exist" do
+          assert_no_difference "Issue.count" do
+            post_add_sub_issues(999)
+          end
+
+          assert_tracker_not_allowed("Draft 1")
+        end
+
+        should "reject an allowed tracker that is disabled in the project" do
+          @role.set_permission_trackers(:add_issues, [ 2, 3 ]).save!
+          Project.find(1).trackers.delete(Tracker.find(3))
+
+          assert_no_difference "Issue.count" do
+            post_add_sub_issues(3)
+          end
+
+          assert_tracker_not_allowed("Draft 1")
+        end
+
+        should "offer only allowed trackers, leaving out the parent's tracker" do
+          draft = Issue.new(subject: "Draft", project: Project.find(1))
+          RedmineAiHelper::Llm.any_instance.stubs(:generate_sub_issues).returns([ draft ])
+
+          post_generate_sub_issues
+
+          assert_response :success
+          assert_select "select[name=?]", "sub_issues[0]tracker_id", 1 do
+            assert_select "option[value=?]", "2"
+            assert_select "option[value=?]", "1", 0
+          end
+        end
+      end
+
+      context "with add_issues allowed for no tracker" do
+        setup do
+          sign_in_project_member(%i[add_issues manage_subtasks], add_issue_tracker_ids: [])
+        end
+
+        should "refuse to add sub-issues" do
+          assert_no_difference "Issue.count" do
+            post_add_sub_issues(1)
+          end
+
+          assert_response :forbidden
+        end
+
+        should "refuse to generate sub-issues and not call the LLM" do
+          RedmineAiHelper::Llm.any_instance.expects(:generate_sub_issues).never
+
+          post_generate_sub_issues
+
+          assert_response :forbidden
+        end
+      end
+    end
+
     context "chat sidebar" do
       setup do
         get :reload, params: { id: @project.id }
@@ -3064,5 +3201,38 @@ class AiHelperControllerTest < ActionController::TestCase
         assert_match %r{issue_base:.*\/issues\/__ID__}, @sidebar_html
       end
     end
+  end
+
+  private
+
+  # Signs in a new non-admin member of project 1 whose role has the base
+  # AI Helper permissions plus the given ones. add_issue_tracker_ids limits
+  # add_issues to those trackers (nil leaves it unrestricted).
+  def sign_in_project_member(permissions, add_issue_tracker_ids: nil)
+    role = Role.new(name: "Sub-issue role", permissions: %i[view_ai_helper view_issues] + permissions)
+    role.set_permission_trackers(:add_issues, add_issue_tracker_ids) if add_issue_tracker_ids
+    role.save!
+    user = User.generate!
+    Member.create!(principal: user, project: Project.find(1), roles: [ role ])
+    @request.session[:user_id] = user.id
+    role
+  end
+
+  # Posts add_sub_issues for issue 1 with one checked draft per tracker ID.
+  def post_add_sub_issues(*tracker_ids)
+    drafts = tracker_ids.each_with_index.to_h do |tracker_id, i|
+      [ (i + 1).to_s, { subject: "Draft #{i + 1}", description: "d", tracker_id: tracker_id, check: "1" } ]
+    end
+    post :add_sub_issues, params: { id: 1, sub_issues: drafts, tracker_id: 1 }
+  end
+
+  def assert_tracker_not_allowed(subject)
+    assert_redirected_to issue_path(Issue.find(1))
+    assert_equal I18n.t("ai_helper.error_sub_issue_tracker_not_allowed", subject: subject), flash[:error]
+  end
+
+  def post_generate_sub_issues
+    @request.headers["Content-Type"] = "application/json"
+    post :generate_sub_issues, params: { id: 1 }, body: { instructions: "x" }.to_json
   end
 end

@@ -47,6 +47,9 @@ module RedmineAiHelper
         raise("Project not found. id = #{project_id}") unless project
         raise("Project is not accessible: id = #{project_id}") unless accessible_project?(project)
         raise("Permission denied") unless User.current.allowed_to?(:add_issues, project)
+        unless Issue.allowed_target_trackers(project, User.current).exists?(id: tracker_id)
+          raise("Permission denied: tracker #{tracker_id} is not allowed for new issues in project #{project_id}")
+        end
 
         issue = Issue.new
         issue.project_id = project_id
@@ -78,6 +81,9 @@ module RedmineAiHelper
         issue.custom_field_values = custom_values unless custom_values.empty?
 
         if parent_issue_id
+          unless User.current.allowed_to?(:manage_subtasks, project)
+            raise("Permission denied: managing subtasks is not allowed in project #{project_id}")
+          end
           unless Issue.exists?(id: parent_issue_id)
             raise("Parent issue not found. id = #{parent_issue_id}")
           end
