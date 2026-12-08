@@ -10,6 +10,15 @@ class AiHelperConversation < ApplicationRecord
   belongs_to :user
   validates :title, presence: true
 
+  # Conversations the given user may load, delete or continue: their own, or
+  # every conversation for an administrator, matching Redmine core where
+  # User#allowed_to? skips the role checks for admins. The history list does
+  # not use this scope; it shows only the user's own conversations.
+  # @!method self.visible(user)
+  #   @param user [User] the requesting user
+  #   @return [ActiveRecord::Relation<AiHelperConversation>]
+  scope :visible, ->(user) { user.admin? ? all : where(user: user) }
+
   # Maximum total length of the context messages handed to the LLM. Older
   # context messages are left out of the handover once it is exceeded; the
   # stored records are never touched (FR-011).
