@@ -5,7 +5,7 @@
 
 ## Context
 
-A chat conversation belongs to one user. The web UI reaches a conversation by ID in three places: loading it, deleting it, and reading the displayed conversation from the session. All three need the same access rule.
+A chat conversation belongs to one user. The web UI reaches a conversation by ID in three places: loading it, deleting it, and reading the displayed conversation from the session. All three looked the conversation up by ID alone, without checking its owner. All three need the same access rule.
 
 ## Decision
 

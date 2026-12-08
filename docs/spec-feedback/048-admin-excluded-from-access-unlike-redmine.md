@@ -15,6 +15,11 @@ The user pointed out that in Redmine an administrator can see any issue regardle
 > FR-004: FR-001〜FR-003 の判定は、管理者にも同じように適用しなければならない。
 > (Assumptions) 管理者も対象: Redmine の画面には、他のユーザーの AI チャット会話を閲覧・管理する機能がない。会話はユーザー個人のものとして扱われているため、管理者にも例外を設けない。
 
+English translation:
+
+> FR-004: The checks of FR-001 to FR-003 must apply to administrators in the same way.
+> (Assumptions) Administrators are included: Redmine has no screen for viewing or managing other users' AI chat conversations. Conversations are treated as personal to each user, so there is no exception for administrators.
+
 This means the owner check also applied to administrators, so they could not load or delete other users' conversations.
 
 ## Correction

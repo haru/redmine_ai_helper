@@ -15,9 +15,15 @@ class AiHelperConversation < ApplicationRecord
   # User#allowed_to? skips the role checks for admins. The history list does
   # not use this scope; it shows only the user's own conversations.
   # @!method self.visible(user)
-  #   @param user [User] the requesting user
+  #   @param user [User] the requesting user, who must be a saved record
   #   @return [ActiveRecord::Relation<AiHelperConversation>]
-  scope :visible, ->(user) { user.admin? ? all : where(user: user) }
+  #   @raise [ArgumentError] if user is not a saved User
+  scope :visible, lambda { |user|
+    # An unsaved user would otherwise match the rows that have no owner.
+    raise ArgumentError, "a saved User is required, got #{user.class}" unless user.is_a?(User) && user.persisted?
+
+    user.admin? ? all : where(user: user)
+  }
 
   # Maximum total length of the context messages handed to the LLM. Older
   # context messages are left out of the handover once it is exceeded; the

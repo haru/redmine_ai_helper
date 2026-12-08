@@ -15,7 +15,7 @@ class AiHelperConversationAccessTest < Redmine::IntegrationTest
   def setup
     EnabledModule.create!(project_id: 1, name: "ai_helper")
     Role.find(1).add_permission!(:view_ai_helper)
-    @conversation = AiHelperConversation.create!(user: User.find(3), title: "Chat with AI")
+    @conversation = FactoryBot.create(:ai_helper_conversation, user: User.find(3))
     @conversation.messages << AiHelperMessage.new(role: "user", content: "A secret question")
 
     @detailed_exceptions = Rails.application.env_config[DETAILED_EXCEPTIONS_KEY]

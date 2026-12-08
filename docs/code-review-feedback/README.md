@@ -199,3 +199,7 @@ A concrete, checkable rule to apply when generating future code.
 | [CRF-113](./113-adr-overstated-faraday-wrapping.md) | ADR-074 and the wiki said RubyLLM 2.2 never lets Faraday errors through | doc-comment | Local AI review | Not yet |
 | [CRF-114](./114-timeout-tests-missed-branches-and-real-middleware.md) | Timeout tests missed the non-ConnectionError branch and most real-middleware paths | test-gap | Local AI review | Not yet |
 | [CRF-115](./115-duplicated-timeout-predicate-and-fixture-nits.md) | Timeout predicate and log wording copied into three places, plus test fixture nits | readability | Local AI review | Not yet |
+| [CRF-116](./116-scope-argument-not-checked.md) | Access scope accepted any object that answers admin? | edge-case | Local AI review | Not yet |
+| [CRF-117](./117-highest-impact-consumer-of-guard-untested.md) | The LLM call was not tested behind the new session guard | test-gap | Local AI review | Not yet |
+| [CRF-118](./118-access-change-comments-and-records-incomplete.md) | Access rule change left the cause, the action comment and a translation out | doc-comment | Local AI review | Not yet |
+| [CRF-119](./119-duplicated-scoped-lookup-and-unused-factory.md) | The scoped lookup was written twice and an existing factory was not used | readability | Local AI review | Not yet |

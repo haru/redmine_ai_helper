@@ -30,6 +30,12 @@ class AiHelperConversationTest < ActiveSupport::TestCase
 
       assert_includes AiHelperConversation.visible(User.find(1)), @others
     end
+
+    should "reject anything but a saved user" do
+      [ nil, User.new, Group.first || Group.create!(lastname: "visible scope group") ].each do |argument|
+        assert_raises(ArgumentError, argument.inspect) { AiHelperConversation.visible(argument) }
+      end
+    end
   end
 
   context "messages_for_openai" do

@@ -31,7 +31,7 @@ class AiHelperControllerTest < ActionController::TestCase
 
   # Creates a conversation of the given user holding one question.
   def create_owned_conversation(user, content)
-    conversation = AiHelperConversation.create!(user: user, title: "Chat with AI")
+    conversation = FactoryBot.create(:ai_helper_conversation, user: user)
     conversation.messages << AiHelperMessage.new(role: "user", content: content)
     conversation
   end
@@ -474,10 +474,8 @@ class AiHelperControllerTest < ActionController::TestCase
 
       should "not add a later post to another user's conversation after the rejected load" do
         @request.session[:ai_helper] = { conversation_id: @b_conversation.id }
-        begin
+        assert_raises(ActiveRecord::RecordNotFound) do
           get :conversation, params: { id: @project.id, conversation_id: @a_conversation.id }
-        rescue ActiveRecord::RecordNotFound
-          # The rejection itself is asserted by the test above.
         end
 
         assert_no_difference -> { message_count(@a_conversation) } do
@@ -588,6 +586,24 @@ class AiHelperControllerTest < ActionController::TestCase
         assert_not_equal @a_conversation.id, conversation.id
         assert_equal 2, conversation.user_id
         assert_equal [ "B new chat" ], conversation.messages.map(&:content)
+      end
+
+      should "not hand another user's conversation left in the session to the LLM" do
+        @request.session[:ai_helper] = { conversation_id: @a_conversation.id }
+        handed_over = nil
+        llm_mock = mock("RedmineAiHelper::Llm")
+        llm_mock.stubs(:chat).with do |conversation, *|
+          handed_over = conversation
+          true
+        end.returns(AiHelperMessage.new(role: "assistant", content: "The answer"))
+        RedmineAiHelper::Llm.stubs(:new).returns(llm_mock)
+
+        assert_no_difference -> { message_count(@a_conversation) } do
+          post :call_llm, params: { id: @project.id, controller_name: "issues", action_name: "show", content_id: 1, additional_info: { key: "value" } }
+        end
+
+        assert_not_nil handed_over
+        assert_not_equal @a_conversation.id, handed_over.id
       end
     end
 
