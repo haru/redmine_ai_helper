@@ -78,7 +78,7 @@ format (S013) — the same method that folds in imported
 
 The displayed conversation ID lives in `session[:ai_helper][:conversation_id]`; it must be written by reassigning the key, or change-detecting session stores drop it. See [Session Conversation ID Persistence](./session-conversation-id-persistence.md) (S062).
 
-Loading, deleting and reading the session's conversation all look it up through `AiHelperConversation.visible(user)`: the user's own conversations, or all for an administrator. Another user's conversation is treated like a missing one (404, or a new conversation from the session). The history list stays own-only, also for administrators (ADR-076, S067).
+Only the owner and administrators can reach a conversation by its ID; see [Conversation Access Scope](./conversation-access-scope.md) (ADR-076, S067).
 
 ## Popup mode
 
