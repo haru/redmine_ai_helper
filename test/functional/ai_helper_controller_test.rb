@@ -29,6 +29,21 @@ class AiHelperControllerTest < ActionController::TestCase
     RedmineAiHelper::WebCitation.new(url: url, title: title)
   end
 
+  # Creates a conversation of the given user holding one question.
+  def create_owned_conversation(user, content)
+    conversation = FactoryBot.create(:ai_helper_conversation, user: user)
+    conversation.messages << AiHelperMessage.new(role: "user", content: content)
+    conversation
+  end
+
+  def message_count(conversation)
+    AiHelperMessage.where(conversation_id: conversation.id).count
+  end
+
+  def missing_conversation_id
+    AiHelperConversation.maximum(:id) + 1000
+  end
+
   context "AiHelperController" do
     setup do
       @controller = AiHelperController.new
@@ -433,6 +448,162 @@ class AiHelperControllerTest < ActionController::TestCase
         post :chat, params: { id: @project.id, ai_helper_message: { content: "Hello AI" } }
 
         assert_response :success
+      end
+    end
+
+    context "conversation owner check" do
+      setup do
+        # A (user 3) owns the target conversation, B (user 2) is a non-admin
+        # member of the project and C (user 1) is an administrator.
+        Role.find(1).add_permission!(:view_ai_helper)
+        assert_not User.find(2).admin?
+        @a_conversation = create_owned_conversation(User.find(3), "A secret question")
+        @b_conversation = create_owned_conversation(User.find(2), "B own question")
+        @request.session[:user_id] = 2
+      end
+
+      should "not load another user's conversation or switch to it" do
+        @request.session[:ai_helper] = { conversation_id: @b_conversation.id }
+
+        assert_raises(ActiveRecord::RecordNotFound) do
+          get :conversation, params: { id: @project.id, conversation_id: @a_conversation.id }
+        end
+
+        assert_equal @b_conversation.id, session[:ai_helper][:conversation_id]
+      end
+
+      should "not add a later post to another user's conversation after the rejected load" do
+        @request.session[:ai_helper] = { conversation_id: @b_conversation.id }
+        assert_raises(ActiveRecord::RecordNotFound) do
+          get :conversation, params: { id: @project.id, conversation_id: @a_conversation.id }
+        end
+
+        assert_no_difference -> { message_count(@a_conversation) } do
+          post :chat, params: { id: @project.id, ai_helper_message: { content: "B follow-up" } }
+        end
+
+        assert_equal @b_conversation.id, AiHelperMessage.find_by!(content: "B follow-up").conversation_id
+      end
+
+      should "load the user's own conversation and switch to it" do
+        @request.session[:ai_helper] = {}
+
+        get :conversation, params: { id: @project.id, conversation_id: @b_conversation.id }
+
+        assert_response :success
+        assert_equal @b_conversation.id, session[:ai_helper][:conversation_id]
+      end
+
+      should "let an admin load another user's conversation" do
+        @request.session[:user_id] = 1
+
+        get :conversation, params: { id: @project.id, conversation_id: @a_conversation.id }
+
+        assert_response :success
+        assert_includes response.body, "A secret question"
+        assert_equal @a_conversation.id, session[:ai_helper][:conversation_id]
+      end
+
+      should "add an admin's post to the other user's conversation after loading it" do
+        @request.session[:user_id] = 1
+        get :conversation, params: { id: @project.id, conversation_id: @a_conversation.id }
+
+        assert_difference -> { message_count(@a_conversation) }, 1 do
+          post :chat, params: { id: @project.id, ai_helper_message: { content: "admin follow-up" } }
+        end
+
+        assert_equal "admin follow-up", @a_conversation.messages.reload.last.content
+      end
+
+      should "raise RecordNotFound when loading a conversation that does not exist" do
+        assert_raises(ActiveRecord::RecordNotFound) do
+          get :conversation, params: { id: @project.id, conversation_id: missing_conversation_id }
+        end
+      end
+
+      should "list only the admin's own conversations in the history" do
+        @request.session[:user_id] = 1
+
+        get :history, params: { id: @project.id }
+
+        assert_includes assigns(:conversations), @conversation
+        assert_not_includes assigns(:conversations), @a_conversation
+      end
+
+      should "not delete another user's conversation" do
+        assert_no_difference -> { message_count(@a_conversation) } do
+          assert_raises(ActiveRecord::RecordNotFound) do
+            delete :conversation, params: { id: @project.id, conversation_id: @a_conversation.id }
+          end
+        end
+
+        assert AiHelperConversation.exists?(@a_conversation.id)
+      end
+
+      should "delete the user's own displayed conversation and ask for a reload" do
+        @request.session[:ai_helper] = { conversation_id: @b_conversation.id }
+
+        delete :conversation, params: { id: @project.id, conversation_id: @b_conversation.id }
+
+        assert_response :success
+        assert_equal({ "status" => "ok", "reload" => true }, JSON.parse(response.body))
+        assert_not AiHelperConversation.exists?(@b_conversation.id)
+      end
+
+      should "let an admin delete another user's conversation" do
+        @request.session[:user_id] = 1
+
+        delete :conversation, params: { id: @project.id, conversation_id: @a_conversation.id }
+
+        assert_response :success
+        assert_not AiHelperConversation.exists?(@a_conversation.id)
+        assert_equal 0, message_count(@a_conversation)
+      end
+
+      should "raise RecordNotFound when deleting a conversation that does not exist" do
+        assert_raises(ActiveRecord::RecordNotFound) do
+          delete :conversation, params: { id: @project.id, conversation_id: missing_conversation_id }
+        end
+      end
+
+      should "not show another user's conversation left in the session" do
+        @request.session[:ai_helper] = { conversation_id: @a_conversation.id }
+
+        get :reload, params: { id: @project.id }
+
+        assert_response :success
+        assert_not_includes response.body, "A secret question"
+      end
+
+      should "start a new conversation instead of posting to another user's one left in the session" do
+        @request.session[:ai_helper] = { conversation_id: @a_conversation.id }
+
+        assert_no_difference -> { message_count(@a_conversation) } do
+          post :chat, params: { id: @project.id, ai_helper_message: { content: "B new chat" } }
+        end
+
+        conversation = AiHelperConversation.find(session[:ai_helper][:conversation_id])
+        assert_not_equal @a_conversation.id, conversation.id
+        assert_equal 2, conversation.user_id
+        assert_equal [ "B new chat" ], conversation.messages.map(&:content)
+      end
+
+      should "not hand another user's conversation left in the session to the LLM" do
+        @request.session[:ai_helper] = { conversation_id: @a_conversation.id }
+        handed_over = nil
+        llm_mock = mock("RedmineAiHelper::Llm")
+        llm_mock.stubs(:chat).with do |conversation, *|
+          handed_over = conversation
+          true
+        end.returns(AiHelperMessage.new(role: "assistant", content: "The answer"))
+        RedmineAiHelper::Llm.stubs(:new).returns(llm_mock)
+
+        assert_no_difference -> { message_count(@a_conversation) } do
+          post :call_llm, params: { id: @project.id, controller_name: "issues", action_name: "show", content_id: 1, additional_info: { key: "value" } }
+        end
+
+        assert_not_nil handed_over
+        assert_not_equal @a_conversation.id, handed_over.id
       end
     end
 

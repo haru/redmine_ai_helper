@@ -69,15 +69,17 @@ class AiHelperController < ApplicationController
 
   # Load the specified conversation
   # If the request is a delete request, delete the conversation
+  # Only the owner and administrators can reach it; anyone else gets the same
+  # 404 as for a conversation that does not exist.
   def conversation
+    requested = AiHelperConversation.visible(@user).find(params[:conversation_id])
     if request.delete?
-      conversation = AiHelperConversation.find(params[:conversation_id])
-      need_reload = conversation.id == @conversation.id
-      conversation.destroy!
+      need_reload = requested.id == @conversation.id
+      requested.destroy!
       session[:ai_helper] = {} if need_reload
       return render json: { status: "ok", reload: need_reload }
     end
-    @conversation = AiHelperConversation.find(params[:conversation_id])
+    @conversation = requested
     set_conversation_id(@conversation.id)
     reload
   end
@@ -850,10 +852,11 @@ class AiHelperController < ApplicationController
   end
 
   # Retrieve the conversation from the session-stored conversation ID.
-  # If the conversation does not exist, create a new one.
+  # If the conversation does not exist or is not visible to the user (another
+  # user's conversation, unless the user is an admin), create a new one.
   def find_conversation
     if conversation_id
-      @conversation = AiHelperConversation.find_by(id: conversation_id)
+      @conversation = AiHelperConversation.visible(@user).find_by(id: conversation_id)
       return if @conversation
     end
     @conversation = AiHelperConversation.new
