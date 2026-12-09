@@ -76,4 +76,4 @@ Sources are immutable inputs — the wiki never edits them.
 | S069 | specs/092-fix-custom-command-permission (spec.md + research.md) + docs/adr/078-custom-command-authorization.md | feature-artifact | 2026-12-09 | 2026-12-09 | custom-commands.md |
 | S070 | specs/093-fix-issue-update-visibility (spec.md + research.md) + docs/adr/079-issue-write-tools-authorization.md | feature-artifact | 2026-12-09 | 2026-12-09 | issue-write-tools-authorization.md, sub-issue-creation-authorization.md, tool-system-security.md |
 | S071 | specs/094-fix-list-users-sql (spec.md + research.md) + docs/adr/080-user-tools-argument-allowlist-and-visibility.md | feature-artifact | 2026-12-09 | 2026-12-09 | tool-system-security.md |
-| S072 | specs/095-fix-anonymous-access (spec.md + research.md) + docs/adr/081-deny-ai-helper-permissions-to-anonymous-user.md | feature-artifact | 2026-12-09 | 2026-12-09 | conversation-access-scope.md |
+| S072 | specs/095-fix-anonymous-access (spec.md + research.md) + docs/adr/081-deny-ai-helper-permissions-to-anonymous-user.md | feature-artifact | 2026-12-09 | 2026-12-09 | conversation-access-scope.md, anonymous-user-access.md |

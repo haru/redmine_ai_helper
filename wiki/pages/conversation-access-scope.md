@@ -25,22 +25,9 @@ Who can reach a chat conversation from the web UI (ADR-076, S067). Part of the
 
 ## Anonymous user
 
-The owner scope cannot separate visitors who are not logged in: they are all the
-one anonymous user. So that user holds no AI Helper permission at all
-(ADR-081, S072).
-
-- `AnonymousUser#allowed_to?` is overridden to answer false for the permissions
-  and controller actions of the `ai_helper` module, through the Anonymous role
-  and through roles of the "Anonymous users" group. Logged-in users never run it
-  (S072).
-- Anything but a Symbol or a Hash goes to Redmine, such as the `nil`
-  `view_permission` of `UserQuery` that `QueriesController#filter` passes
-  (S072).
-- `Project.allowed_to_condition` does not call `allowed_to?`, so
-  `PermissionChecker.data_access_condition` denies the anonymous user itself
-  (S072).
-- `view_ai_helper` requires login, and a migration removes it from the Anonymous
-  role. Existing data of the anonymous user is kept (S072).
+The owner scope cannot separate visitors who are not logged in, so the anonymous
+user holds no AI Helper permission: see
+[Anonymous User Access](./anonymous-user-access.md) (ADR-081, S072).
 
 ## Not affected
 
