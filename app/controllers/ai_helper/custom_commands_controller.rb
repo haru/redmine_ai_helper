@@ -9,7 +9,7 @@ module AiHelper
 
     before_action :require_login
     before_action :find_project, only: [ :index, :new, :create, :edit, :update, :destroy, :available ]
-    before_action :authorize_ai_helper, only: [ :index, :available ]
+    before_action :authorize_ai_helper, only: [ :index, :available, :new, :create, :edit, :update, :destroy ]
     before_action :find_command, only: [ :edit, :update, :destroy ]
     before_action :authorize_command_edit, only: [ :edit, :update, :destroy ]
 
@@ -63,6 +63,8 @@ module AiHelper
       @command.user = User.current
       # Force project based on current context; user cannot set project via form
       @command.project = @project
+      # Judge the state the command would have after the save, before validation
+      return render_403 unless @command.permitted_for?(User.current)
 
       if @command.save
         flash[:notice] = l(:notice_successful_create)
@@ -79,6 +81,9 @@ module AiHelper
       # Apply permitted params then force project based on context
       @command.assign_attributes(command_params)
       @command.project = @project
+      # Judge the state the command would have after the save, before validation
+      return render_403 unless @command.permitted_for?(User.current)
+
       if @command.save
         flash[:notice] = l(:notice_successful_update)
         redirect_to_command_list
@@ -112,8 +117,16 @@ module AiHelper
     def find_command
       command_id = params[:custom_command_id] || params[:id]
       @command = AiHelperCustomCommand.find(command_id)
+      # A command that belongs to a project is only handled from that project's URL
+      render_404 if project_bound?(@command) && @command.project_id != @project&.id
     rescue ActiveRecord::RecordNotFound
       render_404
+    end
+
+    # @param command [AiHelperCustomCommand] The command to check
+    # @return [Boolean] true if the command belongs to a project (project type, or user type limited to a project)
+    def project_bound?(command)
+      command.project? || (command.user? && command.project_limited?)
     end
 
     def authorize_ai_helper

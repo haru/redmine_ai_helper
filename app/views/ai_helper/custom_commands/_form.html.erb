@@ -20,7 +20,7 @@
         <p>
           <%= f.select :command_type,
                        options_for_select(
-                         AiHelperCustomCommand.command_types.map { |k, v| [l("ai_helper.custom_commands.command_type.#{k}"), k] },
+                         AiHelperCustomCommand.selectable_command_types(user: User.current, project: @project).map { |k| [l("ai_helper.custom_commands.command_type.#{k}"), k] },
                          @command.command_type
                        ),
                        required: true %>
@@ -29,7 +29,7 @@
         <p id="user_scope_field" style="<%= "display:none;" unless @command.user? %>">
           <%= f.select :user_scope,
                        options_for_select(
-                         AiHelperCustomCommand.user_scopes.map { |k, v| [l("ai_helper.custom_commands.user_scope.#{k}"), k] },
+                         AiHelperCustomCommand.selectable_user_scopes(user: User.current, project: @project).map { |k| [l("ai_helper.custom_commands.user_scope.#{k}"), k] },
                          @command.user_scope || "common"
                        ) %>
         </p>

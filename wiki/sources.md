@@ -73,3 +73,4 @@ Sources are immutable inputs — the wiki never edits them.
 | S066 | specs/090-time-entries-tool (research.md + plan.md) + docs/adr/075-time-entry-tool-closed-projects.md | feature-artifact | 2026-12-01 | 2026-12-01 | time-entry-listing.md, tool-system.md |
 | S067 | specs/090-fix-conversation-owner-check (research.md + plan.md) + docs/adr/076-conversation-access-owner-scope.md | feature-artifact | 2026-12-08 | 2026-12-08 | chat-sidebar.md, conversation-access-scope.md |
 | S068 | specs/091-fix-sub-issue-permission (research.md + plan.md) + docs/adr/077-sub-issue-creation-authorization.md | feature-artifact | 2026-12-08 | 2026-12-09 | issue-ai-features.md, sub-issue-creation-authorization.md, tool-system-security.md |
+| S069 | specs/092-fix-custom-command-permission (spec.md + research.md) + docs/adr/078-custom-command-authorization.md | feature-artifact | 2026-12-09 | 2026-12-09 | custom-commands.md |

@@ -26,6 +26,7 @@ ja:
   ai_helper_summary_generation_failed: "要約の生成に失敗しました"
   ai_helper_error_occurred: "エラーが発生しました"
   permission_view_ai_helper: "AIヘルパーの表示"
+  permission_manage_ai_helper_global_custom_commands: "グローバルカスタムコマンドの管理"
   permission_settings_ai_helper: "プロジェクトの設定"
   permission_delete_ai_helper_health_reports: "健全性レポートの削除"
   permission_edit_ai_helper_health_reports: "健全性レポートの編集"

@@ -83,6 +83,10 @@ Redmine::Plugin.register :redmine_ai_helper do
                {
                  ai_helper_dashboard: [ :health_report_update, :health_report_preview ]
                }, require: :member
+    # Authorizes creating and managing global custom commands. No controller
+    # action is bound to it: AiHelperCustomCommand#permitted_for? checks it
+    # with `global: true`, so a role in any project can grant it.
+    permission :manage_ai_helper_global_custom_commands, {}, require: :loggedin
   end
 
   menu :admin_menu, "icon ai_helper", {

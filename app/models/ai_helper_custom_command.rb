@@ -84,6 +84,31 @@ class AiHelperCustomCommand < ApplicationRecord
     where(conditions.join(" OR "), *params)
   end
 
+  # Command types the user may choose in the form for the given project context.
+  #
+  # Each type is judged by {#permitted_for?} on a new command of that type, so
+  # the form offers exactly what a save would accept.
+  #
+  # @param user [User] The current user
+  # @param project [Project, nil] The project of the URL, if any
+  # @return [Array<String>] Permitted command types
+  def self.selectable_command_types(user:, project:)
+    command_types.keys.select do |type|
+      new(command_type: type, user_scope: :common, project: project).permitted_for?(user)
+    end
+  end
+
+  # User scopes the user may choose in the form for the given project context.
+  #
+  # @param user [User] The current user
+  # @param project [Project, nil] The project of the URL, if any
+  # @return [Array<String>] Permitted user scopes
+  def self.selectable_user_scopes(user:, project:)
+    user_scopes.keys.select do |scope|
+      new(command_type: :user, user_scope: scope, project: project).permitted_for?(user)
+    end
+  end
+
   # Find a command by name with priority-based resolution
   #
   # Commands are searched in priority order:
@@ -150,29 +175,63 @@ class AiHelperCustomCommand < ApplicationRecord
     result
   end
 
-  def editable_by?(user)
-    return false unless user
-    user.admin? || self.user_id == user.id
-  end
-
-  def visible_to?(user, project: nil) # rubocop:disable Lint/UnusedMethodArgument
-    return false unless user
-
+  # Whether the user may have a command in this state (type, scope and project).
+  #
+  # This is the single place that decides what a user may create; it is asked
+  # about the state a command would have after a save, so a change of type or
+  # scope is judged by the state it would end up in.
+  #
+  # - global: the manage_ai_helper_global_custom_commands permission in any project
+  # - project, and user with the project_limited scope: view_ai_helper in the
+  #   command's project (false without a project)
+  # - user with the common scope: any logged-in user
+  #
+  # @param user [User] The user to check
+  # @return [Boolean] true if the user may have a command in this state
+  # @raise [ArgumentError] if the command type or the user scope is unknown
+  def permitted_for?(user)
     case command_type&.to_sym
     when :global
-      true
+      user.allowed_to?(:manage_ai_helper_global_custom_commands, nil, global: true)
     when :project
-      # Project commands are visible to project members
-      self.project && user.member_of?(self.project)
+      permitted_in_project?(user)
     when :user
-      # User commands are visible only to the user who created them
-      self.user_id == user.id
+      case user_scope&.to_sym
+      when :common
+        user.logged?
+      when :project_limited
+        permitted_in_project?(user)
+      else
+        raise ArgumentError, "Unknown user scope: #{user_scope.inspect}"
+      end
     else
-      false
+      raise ArgumentError, "Unknown command type: #{command_type.inspect}"
     end
   end
 
+  # Whether the user may edit or delete this command.
+  #
+  # Administrators always may. Anyone else must be the creator and must still
+  # be permitted to have a command in this state (see {#permitted_for?}), so a
+  # creator who lost the permission can no longer change or delete it.
+  #
+  # @param user [User, nil] The user to check
+  # @return [Boolean] true if the user may edit or delete the command
+  def editable_by?(user)
+    return false unless user
+    return true if user.admin?
+    return false unless user_id == user.id
+
+    permitted_for?(user)
+  end
+
   private
+
+  # @param user [User] The user to check
+  # @return [Boolean] true if the command has a project and the user holds view_ai_helper in it
+  def permitted_in_project?(user)
+    !project.nil? && user.allowed_to?(:view_ai_helper, project)
+  end
 
   def normalize_name
     self.name = name.downcase if name.present?
