@@ -9,17 +9,12 @@ class AiHelperAnonymousAccessTest < Redmine::IntegrationTest
            :enabled_modules, :trackers, :projects_trackers, :issue_statuses, :enumerations, :issues,
            :wikis, :wiki_pages, :wiki_contents
 
-  AI_PERMISSIONS = %i[
-    view_ai_helper settings_ai_helper delete_ai_helper_health_reports
-    edit_ai_helper_health_reports manage_ai_helper_global_custom_commands
-  ].freeze
-
   SECRET = "A secret question"
   SECRET_REPORT = "SECRET REPORT"
 
   # The AI Helper permissions plus the core ones that make Redmine render the
   # issue and wiki forms (the fixture wiki page is protected), so that only the AI Helper guards can hide the UI.
-  PAGE_PERMISSIONS = (AI_PERMISSIONS + %i[
+  PAGE_PERMISSIONS = (AI_HELPER_PERMISSIONS + %i[
     view_issues add_issues edit_issues add_issue_notes manage_subtasks view_wiki_pages edit_wiki_pages
     protect_wiki_pages
   ]).freeze
@@ -166,7 +161,7 @@ class AiHelperAnonymousAccessTest < Redmine::IntegrationTest
 
   context "with a role through the anonymous group" do
     setup do
-      create_member_with_exact_permissions(AI_PERMISSIONS + [ :view_issues ], project: Project.find(1), user: Group.anonymous)
+      create_member_with_exact_permissions(AI_HELPER_PERMISSIONS + [ :view_issues ], project: Project.find(1), user: Group.anonymous)
     end
 
     should_refuse_conversation_access
@@ -174,7 +169,7 @@ class AiHelperAnonymousAccessTest < Redmine::IntegrationTest
 
   context "every AI Helper action" do
     setup do
-      grant_through_anonymous_group(AI_PERMISSIONS + [ :view_issues, :view_wiki_pages ])
+      grant_through_anonymous_group(AI_HELPER_PERMISSIONS + [ :view_issues, :view_wiki_pages ])
       @report = AiHelperHealthReport.create!(project: Project.find(1), user: User.find(2), health_report: SECRET_REPORT)
     end
 

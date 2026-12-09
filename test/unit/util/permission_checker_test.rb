@@ -34,10 +34,7 @@ class RedmineAiHelper::Util::PermissionCheckerTest < ActiveSupport::TestCase
     setup { @checker = RedmineAiHelper::Util::PermissionChecker }
 
     should "return true for every AI Helper permission name" do
-      %i[
-        view_ai_helper settings_ai_helper delete_ai_helper_health_reports
-        edit_ai_helper_health_reports manage_ai_helper_global_custom_commands
-      ].each do |name|
+      AI_HELPER_PERMISSIONS.each do |name|
         assert_equal true, @checker.ai_helper_action?(name), name.to_s
       end
     end

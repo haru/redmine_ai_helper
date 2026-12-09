@@ -16,8 +16,10 @@ second kind of role is an ordinary role that logged-in members hold too.
 - A module prepended to `AnonymousUser` makes `allowed_to?` return false for
   every permission, and every controller action, of the `ai_helper` module. The
   list is read from `Redmine::AccessControl`. Roles are not changed.
-- A `nil` action is passed to Redmine. `QueriesController#filter` passes the
-  `view_permission` of `UserQuery`, which is `nil`.
+- An action that is neither a Symbol nor a Hash is passed to Redmine, which
+  grants nothing for it. `QueriesController#filter` passes the `view_permission`
+  of `UserQuery`, which is `nil`, and a String from another plugin must not
+  raise for the anonymous user only.
 - `PermissionChecker.data_access_condition` uses `1=0` in place of
   `Project.allowed_to_condition` for the anonymous user, because that method
   does not call `allowed_to?`.

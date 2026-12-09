@@ -152,6 +152,7 @@ Agents expose tools by overriding `available_tool_providers` to return an array 
 - A new permission guard gets a success test that runs as a non-admin holding exactly the required permissions; an administrator passes every `allowed_to?` check, so an admin-only success test cannot catch a wrong permission name or project (CRF-120)
 - A guard that joins conditions with `&&` gets one test per condition in which only that condition is false; a mapping table that renames keys gets a test for every renamed entry (CRF-130)
 - Before writing role/member setup in a test, grep `test/test_helper.rb` and extend the shared helper with a keyword instead of adding lines after it (CRF-122, CRF-127, CRF-132)
+- Before declaring a constant or list in a test, grep the test directory for it; when a second file needs it, define it in `test/test_helper.rb` (CRF-140)
 - Framework: `shoulda` (context/should blocks) + `mocha` (mocking external servers only)
 - Test fixtures: `test/model_factory.rb` (FactoryBot)
 - Test structure: `test/unit/` (models, agents, tools), `test/unit/lib/` (lib classes), `test/functional/` (controllers), `test/integration/` (API)

@@ -33,8 +33,9 @@ one anonymous user. So that user holds no AI Helper permission at all
   and controller actions of the `ai_helper` module, through the Anonymous role
   and through roles of the "Anonymous users" group. Logged-in users never run it
   (S072).
-- A `nil` action goes to Redmine: `QueriesController#filter` passes the `nil`
-  `view_permission` of `UserQuery` (S072).
+- Anything but a Symbol or a Hash goes to Redmine, such as the `nil`
+  `view_permission` of `UserQuery` that `QueriesController#filter` passes
+  (S072).
 - `Project.allowed_to_condition` does not call `allowed_to?`, so
   `PermissionChecker.data_access_condition` denies the anonymous user itself
   (S072).

@@ -11,13 +11,14 @@ module RedmineAiHelper
       # @return [Boolean] true if an AI Helper permission grants the action
       # @raise [ArgumentError] if action is neither a Symbol nor a Hash
       def self.ai_helper_action?(action)
-        permissions = Redmine::AccessControl.permissions.select { |p| p.project_module == :ai_helper }
+        # No intermediate list: this runs for every permission check of the anonymous user.
+        permissions = Redmine::AccessControl.permissions
         case action
         when Symbol
-          permissions.any? { |p| p.name == action }
+          permissions.any? { |p| p.project_module == :ai_helper && p.name == action }
         when Hash
           path = "#{action[:controller]}/#{action[:action]}"
-          permissions.any? { |p| p.actions.include?(path) }
+          permissions.any? { |p| p.project_module == :ai_helper && p.actions.include?(path) }
         else
           raise ArgumentError, "action must be a Symbol or a Hash, got #{action.class}"
         end

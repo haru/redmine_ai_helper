@@ -5,11 +5,6 @@ require File.expand_path("../../test_helper", __FILE__)
 class RedmineAiHelper::AnonymousUserPatchTest < ActiveSupport::TestCase
   fixtures :projects, :users, :roles, :members, :member_roles, :enabled_modules
 
-  AI_PERMISSIONS = %i[
-    view_ai_helper settings_ai_helper delete_ai_helper_health_reports
-    edit_ai_helper_health_reports manage_ai_helper_global_custom_commands
-  ].freeze
-
   # Every controller/action Hash granted by a permission of the ai_helper module.
   def ai_helper_action_hashes
     Redmine::AccessControl.permissions.select { |p| p.project_module == :ai_helper }.flat_map(&:actions).map do |path|
@@ -24,7 +19,7 @@ class RedmineAiHelper::AnonymousUserPatchTest < ActiveSupport::TestCase
 
   def self.should_deny_the_anonymous_user
     should "deny every AI Helper permission and action in every context" do
-      (AI_PERMISSIONS + ai_helper_action_hashes).each do |action|
+      (AI_HELPER_PERMISSIONS + ai_helper_action_hashes).each do |action|
         contexts.each do |context, options|
           assert_equal false, User.anonymous.allowed_to?(action, context, options), "#{action.inspect} #{context.inspect}"
         end
@@ -39,8 +34,21 @@ class RedmineAiHelper::AnonymousUserPatchTest < ActiveSupport::TestCase
     end
 
     # UserQuery has no view_permission, so QueriesController#filter passes nil.
-    should "answer false for a nil action as Redmine does" do
-      assert_equal false, User.anonymous.allowed_to?(nil, nil, global: true)
+    should "answer false for a nil or String action as Redmine does" do
+      [ nil, "view_ai_helper" ].each do |action|
+        contexts.each do |context, options|
+          assert_equal false, User.anonymous.allowed_to?(action, context, options), "#{action.inspect} #{context.inspect}"
+        end
+      end
+    end
+
+    # The answer for these is false either way, so a context only User#allowed_to?
+    # rejects shows that they reach it.
+    should "leave a nil or String action to User#allowed_to?" do
+      [ nil, "view_ai_helper" ].each do |action|
+        error = assert_raises(ArgumentError) { User.anonymous.allowed_to?(action, "not a project") }
+        assert_match(/context argument/, error.message, action.inspect)
+      end
     end
 
     should "still allow permissions outside the AI Helper module" do
@@ -60,7 +68,7 @@ class RedmineAiHelper::AnonymousUserPatchTest < ActiveSupport::TestCase
 
   context "anonymous user with a role through the anonymous group" do
     setup do
-      create_member_with_exact_permissions(AI_PERMISSIONS + [ :view_issues ], project: Project.find(1), user: Group.anonymous)
+      create_member_with_exact_permissions(AI_HELPER_PERMISSIONS + [ :view_issues ], project: Project.find(1), user: Group.anonymous)
     end
 
     should_deny_the_anonymous_user
@@ -88,7 +96,7 @@ class RedmineAiHelper::AnonymousUserPatchTest < ActiveSupport::TestCase
     end
 
     should "offer no AI Helper permission to the Anonymous role" do
-      assert_empty AI_PERMISSIONS & Role.anonymous.setable_permissions.map(&:name)
+      assert_empty AI_HELPER_PERMISSIONS & Role.anonymous.setable_permissions.map(&:name)
     end
 
     should "still offer view_ai_helper to the Non member role and ordinary roles" do
@@ -106,7 +114,7 @@ class RedmineAiHelper::AnonymousUserPatchTest < ActiveSupport::TestCase
     end
 
     should "keep view_ai_helper for a member" do
-      user, = create_member_with_exact_permissions(AI_PERMISSIONS + [ :view_issues ], project: Project.find(1))
+      user, = create_member_with_exact_permissions(AI_HELPER_PERMISSIONS + [ :view_issues ], project: Project.find(1))
 
       assert user.allowed_to?(:view_ai_helper, Project.find(1))
     end
