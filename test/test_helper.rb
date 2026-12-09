@@ -65,6 +65,20 @@ module ProviderTestAssertions
 end
 ActiveSupport.on_load(:active_support_test_case) { include ProviderTestAssertions }
 
+# Assertions for tools that return a user-caused failure as { error: message }.
+module ToolResultAssertions
+  # Runs the block and asserts that the tool returned an error result instead of raising.
+  # @yield the tool call
+  # @return [String] the error message
+  def assert_tool_error
+    result = yield
+    assert_kind_of Hash, result
+    assert_kind_of String, result[:error], "expected an error result, got #{result.inspect}"
+    result[:error]
+  end
+end
+ActiveSupport.on_load(:active_support_test_case) { include ToolResultAssertions }
+
 # Creates non-admin project members for the permission tests.
 module ProjectMemberTestHelper
   # Creates a user who is a member of the project through a new role that has
@@ -73,10 +87,13 @@ module ProjectMemberTestHelper
   # @param project [Project] the project the user joins
   # @param add_issue_tracker_ids [Array<Integer>, nil] limits add_issues to these
   #   trackers; nil leaves it unrestricted
+  # @param issues_visibility [String, nil] the role's issues visibility ("all", "default",
+  #   "own"); nil keeps Role's default
   # @return [Array(User, Role)] the new member and the role
-  def create_project_member(permissions, project: Project.find(1), add_issue_tracker_ids: nil)
+  def create_project_member(permissions, project: Project.find(1), add_issue_tracker_ids: nil, issues_visibility: nil)
     role = Role.new(name: "Test role #{SecureRandom.hex(4)}", permissions: %i[view_ai_helper view_issues] + permissions)
     role.set_permission_trackers(:add_issues, add_issue_tracker_ids) if add_issue_tracker_ids
+    role.issues_visibility = issues_visibility if issues_visibility
     role.save!
     user = User.generate!
     Member.create!(principal: user, project: project, roles: [ role ])

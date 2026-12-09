@@ -564,6 +564,27 @@ class AiHelperMcpControllerTest < ActionController::TestCase
       assert_match(/tracker 1 is not allowed/, body.dig("result", "content").first["text"])
     end
 
+    should "report a hidden issue as not found through validate_update_issue (093)" do
+      user, = create_project_member(%i[edit_issues], issues_visibility: "own")
+      hidden = Issue.generate!(project_id: 1, author_id: 2, subject: "Secret subject")
+      EnabledModule.find_or_create_by!(project_id: 1, name: "ai_helper")
+      @request.headers["X-Redmine-API-Key"] = user.api_key
+      @request.headers["Accept"] = "application/json, text/event-stream"
+      # A refusal caused by the request is an error result, not a failure to log with a backtrace.
+      RedmineAiHelper::CustomLogger.instance.expects(:error).never
+
+      post :handle_request,
+           body: tools_call_payload("validate_update_issue", { issue_id: hidden.id, subject: "x" }),
+           as: :json
+      body = JSON.parse(@response.body)
+
+      assert_equal true, body.dig("result", "isError")
+      text = body.dig("result", "content").first["text"]
+
+      assert_match(/Issue not found. id = #{hidden.id}/, text)
+      assert_no_match(/Secret/, text)
+    end
+
     should "return isError true when create_new_issue raises permission error" do
       RedmineAiHelper::Tools::IssueUpdateTools.any_instance.stubs(:create_new_issue).raises(RuntimeError, "Permission denied")
       post :handle_request,
