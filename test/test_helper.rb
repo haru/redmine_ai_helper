@@ -89,11 +89,14 @@ module ProjectMemberTestHelper
   #   trackers; nil leaves it unrestricted
   # @param issues_visibility [String, nil] the role's issues visibility ("all", "default",
   #   "own"); nil keeps Role's default
+  # @param users_visibility [String, nil] the role's users visibility ("all",
+  #   "members_of_visible_projects"); nil keeps Role's default
   # @return [Array(User, Role)] the new member and the role
-  def create_project_member(permissions, project: Project.find(1), add_issue_tracker_ids: nil, issues_visibility: nil)
+  def create_project_member(permissions, project: Project.find(1), add_issue_tracker_ids: nil, issues_visibility: nil, users_visibility: nil)
     role = Role.new(name: "Test role #{SecureRandom.hex(4)}", permissions: %i[view_ai_helper view_issues] + permissions)
     role.set_permission_trackers(:add_issues, add_issue_tracker_ids) if add_issue_tracker_ids
     role.issues_visibility = issues_visibility if issues_visibility
+    role.users_visibility = users_visibility if users_visibility
     role.save!
     user = User.generate!
     Member.create!(principal: user, project: project, roles: [ role ])

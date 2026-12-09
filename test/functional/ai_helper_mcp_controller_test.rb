@@ -175,6 +175,16 @@ class AiHelperMcpControllerTest < ActionController::TestCase
 
       assert_equal false, body.dig("result", "isError")
     end
+
+    should "return the users from list_users through the real tool" do
+      query = { limit: 1, sort: { field_name: "id", order: "asc" } }
+      post :handle_request, body: tools_call_payload("list_users", { query: query }), as: :json
+      body = JSON.parse(@response.body)
+
+      assert_equal false, body.dig("result", "isError")
+      users = JSON.parse(body.dig("result", "content", 0, "text"))["users"]
+      assert_equal([ User.where(type: "User", status: User::STATUS_ACTIVE).minimum(:id) ], users.map { |u| u["id"] })
+    end
   end
 
   # ─── tools/call write tools (T020) ─────────────────────────────────────────
