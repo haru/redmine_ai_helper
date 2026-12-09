@@ -15,8 +15,9 @@ Split from [Issue AI Features](./issue-ai-features.md).
 Generating drafts and registering them both require, in the parent issue's
 project, `add_issues`, `manage_subtasks` and at least one tracker the user may
 add issues with; otherwise the response is 403 and the LLM is not called
-(S068). The button checks `add_issues` and `manage_subtasks` only, matching
-Redmine's own "add subtask" link (S068).
+(S068). The button checks `add_issues` and `manage_subtasks` only; like
+Redmine's own "add subtask" link (which checks `manage_subtasks` alone) it
+does not check trackers (S068).
 
 A draft with a tracker the user may not use stops registration with an error;
 drafts before it stay saved (S068).

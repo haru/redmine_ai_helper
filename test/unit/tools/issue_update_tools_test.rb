@@ -459,6 +459,14 @@ class IssueUpdateToolsTest < ActiveSupport::TestCase
             create_issue(tracker_id: 2)
           end
         end
+
+        should "create a sub-issue of the allowed tracker with manage_subtasks" do
+          assert_difference "Issue.count", 1 do
+            create_issue(tracker_id: 2, parent_issue_id: 1)
+          end
+
+          assert_equal 1, Issue.order(:id).last.parent_id
+        end
       end
 
       context "without manage_subtasks" do
@@ -468,6 +476,10 @@ class IssueUpdateToolsTest < ActiveSupport::TestCase
 
         should "reject a parent issue" do
           assert_create_denied(/managing subtasks is not allowed/, parent_issue_id: 1)
+        end
+
+        should "reject a parent issue when validate_only is true" do
+          assert_create_denied(/managing subtasks is not allowed/, parent_issue_id: 1, validate_only: true)
         end
 
         should "not reveal whether the parent issue exists" do
@@ -502,12 +514,7 @@ class IssueUpdateToolsTest < ActiveSupport::TestCase
   # Makes a new non-admin member of project 1 the current user.
   # add_issue_tracker_ids limits add_issues to those trackers.
   def sign_in_project_member(permissions, add_issue_tracker_ids: nil)
-    role = Role.new(name: "Create issue role", permissions: %i[view_ai_helper view_issues] + permissions)
-    role.set_permission_trackers(:add_issues, add_issue_tracker_ids) if add_issue_tracker_ids
-    role.save!
-    user = User.generate!
-    Member.create!(principal: user, project: Project.find(1), roles: [ role ])
-    User.current = user
+    User.current, = create_project_member(permissions, add_issue_tracker_ids: add_issue_tracker_ids)
   end
 
   def create_issue(**args)

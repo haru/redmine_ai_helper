@@ -149,6 +149,7 @@ Agents expose tools by overriding `available_tool_providers` to return an array 
 - A test helper that parses source (CSS, templates, config) throws on constructs it does not model, with a test for that throw. Every negative assertion covers the equivalent spellings of what it forbids and asserts that the searched region was found (CRF-024, CRF-033)
 - For every new guard or branch, run its test once with the guard removed and confirm it fails. When the expected outcome can also come from another layer (framework page breaks, `authorize`), arrange the input so only the guard can produce it (CRF-051)
 - A test that checks an element was moved asserts, before running the code, that the element is not already at the target, and places it where the production hook or ERB renders it. A fixture renders an element only for the page types where the ERB renders it (read the `if` around it) and nests it exactly as the ERB does, wrappers included (CRF-042, CRF-077)
+- A new permission guard gets a success test that runs as a non-admin holding exactly the required permissions; an administrator passes every `allowed_to?` check, so an admin-only success test cannot catch a wrong permission name or project (CRF-120)
 - Framework: `shoulda` (context/should blocks) + `mocha` (mocking external servers only)
 - Test fixtures: `test/model_factory.rb` (FactoryBot)
 - Test structure: `test/unit/` (models, agents, tools), `test/unit/lib/` (lib classes), `test/functional/` (controllers), `test/integration/` (API)

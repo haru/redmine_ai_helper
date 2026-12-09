@@ -3209,11 +3209,7 @@ class AiHelperControllerTest < ActionController::TestCase
   # AI Helper permissions plus the given ones. add_issue_tracker_ids limits
   # add_issues to those trackers (nil leaves it unrestricted).
   def sign_in_project_member(permissions, add_issue_tracker_ids: nil)
-    role = Role.new(name: "Sub-issue role", permissions: %i[view_ai_helper view_issues] + permissions)
-    role.set_permission_trackers(:add_issues, add_issue_tracker_ids) if add_issue_tracker_ids
-    role.save!
-    user = User.generate!
-    Member.create!(principal: user, project: Project.find(1), roles: [ role ])
+    user, role = create_project_member(permissions, add_issue_tracker_ids: add_issue_tracker_ids)
     @request.session[:user_id] = user.id
     role
   end

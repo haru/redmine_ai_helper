@@ -203,3 +203,7 @@ A concrete, checkable rule to apply when generating future code.
 | [CRF-117](./117-highest-impact-consumer-of-guard-untested.md) | The LLM call was not tested behind the new session guard | test-gap | Local AI review | Not yet |
 | [CRF-118](./118-access-change-comments-and-records-incomplete.md) | Access rule change left the cause, the action comment and a translation out | doc-comment | Local AI review | Not yet |
 | [CRF-119](./119-duplicated-scoped-lookup-and-unused-factory.md) | The scoped lookup was written twice and an existing factory was not used | readability | Local AI review | Not yet |
+| [CRF-120](./120-sub-issue-permission-tests-missed-success-paths-and-guard.md) | Sub-issue permission tests missed the non-admin success paths, one guard and the MCP entry point | test-gap | Local AI review | AGENTS.md |
+| [CRF-121](./121-sub-issue-permission-docs-and-yard-inexact.md) | Sub-issue permission YARD, ADR, wiki and tool description were inexact or incomplete | doc-comment | Local AI review | Not yet |
+| [CRF-122](./122-sub-issue-permission-check-duplicated-in-three-places.md) | The add_issues and manage_subtasks check was written in three places and the test member setup in five | readability | Local AI review | Not yet |
+| [CRF-123](./123-sub-issue-403-page-inserted-as-draft.md) | The sub-issue generator inserted a 403 page into the issue screen as if it were a draft | error-handling | Local AI review | Not yet |

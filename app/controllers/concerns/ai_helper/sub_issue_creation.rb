@@ -12,8 +12,7 @@ module AiHelper
     # of at least one tracker and manage subtasks in the parent issue's project.
     # @return [void]
     def authorize_sub_issue_creation
-      deny_access unless User.current.allowed_to?(:add_issues, @issue.project) &&
-                         User.current.allowed_to?(:manage_subtasks, @issue.project) &&
+      deny_access unless RedmineAiHelper::Util::PermissionChecker.sub_issue_creatable?(project: @issue.project) &&
                          addable_trackers.exists?
     end
 

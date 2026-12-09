@@ -193,11 +193,7 @@ class IssueToolsTest < ActiveSupport::TestCase
       end
 
       should "reject a tracker the user may not add issues with" do
-        role = Role.new(name: "Validate role", permissions: %i[view_ai_helper view_issues add_issues])
-        role.set_permission_trackers(:add_issues, [ 2 ])
-        role.save!
-        user = User.generate!
-        Member.create!(principal: user, project: Project.find(1), roles: [ role ])
+        user, = create_project_member(%i[add_issues], add_issue_tracker_ids: [ 2 ])
         previous_user = User.current
         User.current = user
 

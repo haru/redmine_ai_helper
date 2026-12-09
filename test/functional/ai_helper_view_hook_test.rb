@@ -176,6 +176,7 @@ class AiHelperViewHookTest < ActionController::TestCase
     assert_response :success
 
     doc = Nokogiri::HTML(@response.body)
+    assert doc.at_css("#issue_description_wiki"), "the issue description region must be rendered"
     assert_nil doc.at_css("#ai-helper-subissuer-generator-menu")
     assert_nil doc.at_css("#ai-helper-subissuer-generator-area")
   end
@@ -358,9 +359,7 @@ class AiHelperViewHookTest < ActionController::TestCase
   # Signs in a new non-admin member of project 1 with the given permissions
   # in addition to the base AI Helper ones.
   def sign_in_project_member(permissions)
-    role = Role.create!(name: "Sub-issue role", permissions: %i[view_ai_helper view_issues] + permissions)
-    user = User.generate!
-    Member.create!(principal: user, project: @project, roles: [ role ])
+    user, = create_project_member(permissions, project: @project)
     @request.session[:user_id] = user.id
   end
 end

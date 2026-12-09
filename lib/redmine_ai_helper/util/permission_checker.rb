@@ -13,6 +13,15 @@ module RedmineAiHelper
         !!(project&.id && user.allowed_to?(permission, project))
       end
 
+      # Check whether the user may create sub-issues in the project: both
+      # adding issues and managing subtasks are required.
+      # @param project [Project] The project the sub-issues belong to
+      # @param user [User] The user to check permissions for (default User.current)
+      # @return [Boolean] true if the user has add_issues and manage_subtasks
+      def self.sub_issue_creatable?(project:, user: User.current)
+        user.allowed_to?(:add_issues, project) && user.allowed_to?(:manage_subtasks, project)
+      end
+
       # Check whether AI Helper may read/update the given project's data for the given user
       # (the "data access" decision, as opposed to {module_enabled?}'s UI-visibility decision).
       # This is the single source of truth shared by every tool/agent that reaches across

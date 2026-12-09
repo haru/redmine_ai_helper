@@ -18,7 +18,7 @@
 ## Consequences
 
 - Positive: the screen, chat and MCP creation paths apply the same tracker and subtask rules as Redmine's own issue form.
-- Negative: the `add_issues` condition in the guard is implied by the tracker condition, so no test can fail on removing it alone.
+- Negative: the `add_issues` condition in the guard is implied by the tracker condition (`Issue.allowed_target_trackers` only considers roles with `add_issues`) and, for a closed project, by the `manage_subtasks` condition, so no test can fail on removing it alone. It is kept as defence in depth.
 - Negative: a user whose role allows no tracker still sees the sub-issue button and gets 403 when generating.
 - Not covered: `update_issue` and the visibility check on parent and related issues.
 

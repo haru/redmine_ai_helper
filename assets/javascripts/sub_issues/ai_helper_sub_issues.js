@@ -147,7 +147,13 @@ function aiHelperGenerateSubIssues(_issueId) {
       instructions: document.getElementById('ai_helper_subissues_instructions').value
     })
   })
-    .then(function(response) { return response.text(); })
+    .then(function(response) {
+      // A 403 answers with a whole Redmine page; never insert it as a draft.
+      if (!response.ok) {
+        throw new Error('Request failed with status ' + response.status);
+      }
+      return response.text();
+    })
     .then(function(html) {
       container.innerHTML = html;
     })

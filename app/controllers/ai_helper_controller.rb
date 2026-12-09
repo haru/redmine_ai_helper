@@ -269,13 +269,14 @@ class AiHelperController < ApplicationController
 
   # Add sub-issues to the current issue
   def add_sub_issues
+    addable_tracker_ids = addable_trackers.ids
     params[:sub_issues].each do |issue_param_array|
       issue_param = issue_param_array[1].permit(:subject, :description, :tracker_id, :check, :fixed_version_id, :assigned_to_id)
       next unless issue_param[:check]
 
       issue = build_sub_issue_from_param(issue_param)
 
-      unless addable_trackers.exists?(id: issue.tracker_id)
+      unless addable_tracker_ids.include?(issue.tracker_id)
         flash[:error] = l("ai_helper.error_sub_issue_tracker_not_allowed", subject: issue.subject)
         redirect_to issue_path(@issue) and return # rubocop:disable Lint/NonLocalExitFromIterator
       end

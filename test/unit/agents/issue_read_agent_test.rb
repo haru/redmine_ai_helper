@@ -465,15 +465,24 @@ class RedmineAiHelper::Agents::IssueReadAgentTest < ActiveSupport::TestCase
 
     context "generate_sub_issues_draft authorization" do
       should "deny a user without manage_subtasks and not call the LLM" do
-        role = Role.create!(name: "No subtasks", permissions: %i[view_issues add_issues])
-        user = User.generate!
-        Member.create!(principal: user, project: @project, roles: [ role ])
-        User.current = user
+        User.current, = create_project_member(%i[add_issues], project: @project)
         @agent.expects(:structured_chat).never
 
         result = @agent.generate_sub_issues_draft(issue: Issue.find(1))
 
         assert_equal "Permission denied", result
+      end
+
+      should "draft for a non-admin member with add_issues and manage_subtasks" do
+        User.current, = create_project_member(%i[add_issues manage_subtasks], project: @project)
+        RedmineAiHelper::Util::StructuredOutputHelper.stubs(:parse).returns(
+          { "sub_issues" => [ { "subject" => "Sub Issue", "description" => "Description", "project_id" => @project.id, "tracker_id" => 1 } ] }
+        )
+        @agent.expects(:chat).returns({ "sub_issues" => [] }.to_json)
+
+        result = @agent.generate_sub_issues_draft(issue: Issue.find(1))
+
+        assert_kind_of Array, result
       end
     end
 
