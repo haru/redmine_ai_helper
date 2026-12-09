@@ -342,15 +342,6 @@ module RedmineAiHelper
         arguments.compact.transform_keys(&:to_s)
       end
 
-      # Formats a refused value for an error message. A long string is shortened so a large
-      # description is not copied into the error, the log and the response.
-      # @param value [Object] the refused value
-      # @return [String] the value as inspect shows it
-      def describe_value(value)
-        value = value.truncate(100) if value.is_a?(String)
-        value.inspect
-      end
-
       # Checks that the current user may make the requested changes to the issue.
       # Only arguments the caller specified and that changed the issue are checked, so a value
       # equal to the current one passes. The whole request fails on the first value Redmine

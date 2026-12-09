@@ -132,3 +132,4 @@ Briefly describe alternatives that were rejected and why.
 | [077](./077-sub-issue-creation-authorization.md) | Check Redmine's issue creation permissions before drafting or creating sub-issues | Accepted |
 | [078](./078-custom-command-authorization.md) | Authorize custom command creation, editing and deletion | Accepted |
 | [079](./079-issue-write-tools-authorization.md) | Authorize issue creation and update by field, and hide issues the user cannot see | Accepted |
+| [080](./080-user-tools-argument-allowlist-and-visibility.md) | Check every user tool argument, build SQL from constants, and return only visible users | Accepted |

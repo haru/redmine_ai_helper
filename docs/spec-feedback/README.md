@@ -131,3 +131,4 @@ A concrete, checkable rule to apply when writing future specifications.
 | [SF-048](./048-admin-excluded-from-access-unlike-redmine.md) | Kept admins under the conversation owner restriction, unlike Redmine's admin access | convention-unknown | 090-fix-conversation-owner-check | Not yet |
 | [SF-049](./049-plan-fixed-file-layout-without-checking-class-length.md) | Plan put new methods in a controller that was at its RuboCop size limit | convention-unknown | 091-fix-sub-issue-permission | Not yet |
 | [SF-050](./050-spec-edge-case-contradicted-contract-for-project-less-post.md) | Spec edge case contradicted the contract for a project command sent without a project | other | 092-fix-custom-command-permission | Not yet |
+| [SF-051](./051-spec-omitted-rejected-input-boundaries.md) | Spec omitted undeclared keys, upper bounds and blank input, and froze wrong tool descriptions | scope-gap | 094-fix-list-users-sql | Not yet |
