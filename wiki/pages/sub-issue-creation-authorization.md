@@ -2,7 +2,7 @@
 title: Sub-issue Creation Authorization
 type: decision
 sources: [S068]
-updated: 2026-12-08
+updated: 2026-12-09
 ---
 
 # Sub-issue Creation Authorization
@@ -18,6 +18,11 @@ add issues with; otherwise the response is 403 and the LLM is not called
 (S068). The button checks `add_issues` and `manage_subtasks` only; like
 Redmine's own "add subtask" link (which checks `manage_subtasks` alone) it
 does not check trackers (S068).
+
+The `add_issues` condition is implied by the tracker condition (only roles
+with `add_issues` count) and, for a closed project, by the `manage_subtasks`
+condition, so no test can fail on removing it alone; it stays as defence in
+depth (S068).
 
 A draft with a tracker the user may not use stops registration with an error;
 drafts before it stay saved (S068).
