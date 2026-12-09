@@ -176,6 +176,14 @@ Three scope levels are available: **Global** (available across all projects), **
 
 Commands support template variables `{input}`, `{user_name}`, `{project_name}`, and `{datetime}` for dynamic prompt generation. You can manage custom commands from the "Custom Commands" tab on the AI Helper dashboard.
 
+Who can create, edit and delete commands:
+
+- **User** commands: any logged-in user for their own commands (from a project's pages, "View AI Helper" in that project is also needed). A user command limited to a project also needs the "View AI Helper" permission in that project.
+- **Project** commands: users with the "View AI Helper" permission in that project, and only from that project's pages.
+- **Global** commands: users whose role has the "Manage global custom commands" permission in any project (the Non member role included), and administrators.
+- A creator who no longer has the permission for the command's type cannot edit or delete it. Administrators can edit and delete any command, except a project command (or a user command limited to a project) whose project has the AI Helper module disabled or is closed or archived.
+- After updating, the new "Manage global custom commands" permission is not given to any role. Until an administrator adds it to a role (Administration > Roles and permissions), only administrators can create, edit or delete global commands. Existing global commands keep working.
+
 ## Project Health Report
 
 You can generate a project health report using the AI Helper Plugin. This feature provides a comprehensive overview of the project's status, including metrics such as open issues, closed issues, and overall project health.

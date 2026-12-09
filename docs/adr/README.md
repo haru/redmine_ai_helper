@@ -130,3 +130,4 @@ Briefly describe alternatives that were rejected and why.
 | [075](./075-time-entry-tool-closed-projects.md) | Apply the AI Helper data access rule to closed projects in the time entry listing | Accepted |
 | [076](./076-conversation-access-owner-scope.md) | Limit chat conversation access to the owner, with administrators exempt | Accepted |
 | [077](./077-sub-issue-creation-authorization.md) | Check Redmine's issue creation permissions before drafting or creating sub-issues | Accepted |
+| [078](./078-custom-command-authorization.md) | Authorize custom command creation, editing and deletion | Accepted |

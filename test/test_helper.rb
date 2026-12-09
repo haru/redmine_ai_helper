@@ -82,6 +82,20 @@ module ProjectMemberTestHelper
     Member.create!(principal: user, project: project, roles: [ role ])
     [ user, role ]
   end
+
+  # Makes a user a member of the project through a new role that holds exactly
+  # the given permissions, with no stubbing of allowed_to?. Unlike
+  # {#create_project_member} it adds no base permissions, so a test can show that
+  # a check fails when one is missing.
+  # @param permissions [Array<Symbol>] the permissions of the new role
+  # @param project [Project] the project the user joins
+  # @param user [User] the user to add; a new user by default
+  # @return [Array(User, Role)] the member and the role
+  def create_member_with_exact_permissions(permissions, project:, user: User.generate!)
+    role = Role.create!(name: "Exact role #{SecureRandom.hex(4)}", permissions: permissions)
+    Member.create!(principal: user, project: project, roles: [ role ])
+    [ user, role ]
+  end
 end
 ActiveSupport.on_load(:active_support_test_case) { include ProjectMemberTestHelper }
 

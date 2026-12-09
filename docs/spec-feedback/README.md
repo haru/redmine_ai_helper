@@ -130,3 +130,4 @@ A concrete, checkable rule to apply when writing future specifications.
 | [SF-047](./047-project-switch-condition-assumed-from-spec-not-erb.md) | Required display conditions to follow the switched-to project without reading the partial that decides them | convention-unknown | 088-fix-issue-form-rerender | Not yet |
 | [SF-048](./048-admin-excluded-from-access-unlike-redmine.md) | Kept admins under the conversation owner restriction, unlike Redmine's admin access | convention-unknown | 090-fix-conversation-owner-check | Not yet |
 | [SF-049](./049-plan-fixed-file-layout-without-checking-class-length.md) | Plan put new methods in a controller that was at its RuboCop size limit | convention-unknown | 091-fix-sub-issue-permission | Not yet |
+| [SF-050](./050-spec-edge-case-contradicted-contract-for-project-less-post.md) | Spec edge case contradicted the contract for a project command sent without a project | other | 092-fix-custom-command-permission | Not yet |
