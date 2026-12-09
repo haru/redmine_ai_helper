@@ -287,7 +287,7 @@ describe("aiHelperGenerateSubIssues (window-exposed, from subissues/_index.html.
       capturedUrl = url;
       capturedOptions = options;
       expect(resultContainer.innerHTML).toContain("ai-helper-loader");
-      return Promise.resolve({ text: () => Promise.resolve("<p>drafted</p>") });
+      return Promise.resolve({ ok: true, text: () => Promise.resolve("<p>drafted</p>") });
     });
     vi.stubGlobal("fetch", fetchMock);
 
@@ -309,6 +309,20 @@ describe("aiHelperGenerateSubIssues (window-exposed, from subissues/_index.html.
     await new Promise((resolve) => setTimeout(resolve, 0));
 
     expect(resultContainer.innerHTML).toBe("<p>Error generating sub issues. Please try again later.</p>");
+    expect(errorSpy).toHaveBeenCalled();
+    errorSpy.mockRestore();
+  });
+
+  it("shows the error message instead of the response body when the server answers 403", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const text = vi.fn(() => Promise.resolve("<html><body><div id=\"header\">Forbidden page</div></body></html>"));
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve({ ok: false, status: 403, text })));
+
+    window.aiHelperGenerateSubIssues(5);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(resultContainer.innerHTML).toBe("<p>Error generating sub issues. Please try again later.</p>");
+    expect(resultContainer.innerHTML).not.toContain("Forbidden page");
     expect(errorSpy).toHaveBeenCalled();
     errorSpy.mockRestore();
   });

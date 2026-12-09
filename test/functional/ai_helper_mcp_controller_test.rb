@@ -547,6 +547,23 @@ class AiHelperMcpControllerTest < ActionController::TestCase
   context "tools/call permission enforcement" do
     setup { set_valid_auth_headers }
 
+    should "reject a tracker the member may not add issues with and create no issue (091)" do
+      user, = create_project_member(%i[add_issues], add_issue_tracker_ids: [ 2 ])
+      EnabledModule.find_or_create_by!(project_id: 1, name: "ai_helper")
+      @request.headers["X-Redmine-API-Key"] = user.api_key
+      @request.headers["Accept"] = "application/json, text/event-stream"
+
+      assert_no_difference "Issue.count" do
+        post :handle_request,
+             body: tools_call_payload("create_new_issue", { project_id: 1, tracker_id: 1, subject: "Test", status_id: 1 }),
+             as: :json
+      end
+      body = JSON.parse(@response.body)
+
+      assert_equal true, body.dig("result", "isError")
+      assert_match(/tracker 1 is not allowed/, body.dig("result", "content").first["text"])
+    end
+
     should "return isError true when create_new_issue raises permission error" do
       RedmineAiHelper::Tools::IssueUpdateTools.any_instance.stubs(:create_new_issue).raises(RuntimeError, "Permission denied")
       post :handle_request,

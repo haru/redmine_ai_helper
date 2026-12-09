@@ -1,8 +1,8 @@
 ---
 title: AI Chat Sidebar
 type: component
-sources: [S013, S044, S049, S058, S062]
-updated: 2026-11-17
+sources: [S013, S044, S049, S058, S062, S067]
+updated: 2026-12-08
 ---
 
 # AI Chat Sidebar
@@ -77,6 +77,8 @@ format (S013) — the same method that folds in imported
 ## Displayed conversation in the session
 
 The displayed conversation ID lives in `session[:ai_helper][:conversation_id]`; it must be written by reassigning the key, or change-detecting session stores drop it. See [Session Conversation ID Persistence](./session-conversation-id-persistence.md) (S062).
+
+Only the owner and administrators can reach a conversation by its ID; see [Conversation Access Scope](./conversation-access-scope.md) (ADR-076, S067).
 
 ## Popup mode
 

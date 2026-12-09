@@ -30,7 +30,7 @@ module RedmineAiHelper
             property :value, type: "string", description: "The value of the custom field.", required: true
           end
         end
-        property :parent_issue_id, type: "integer", description: "The parent issue ID. When specified, the created issue becomes a child of the parent issue.", required: false
+        property :parent_issue_id, type: "integer", description: "The parent issue ID. When specified, the created issue becomes a child of the parent issue. Requires the manage_subtasks permission.", required: false
         property :relations, type: "array", description: "Relations to create between the new issue and existing issues.", required: false do
           item type: "object", description: "A relation to create." do
             property :issue_id, type: "integer", description: "The ID of the related issue.", required: true
@@ -40,6 +40,9 @@ module RedmineAiHelper
         property :validate_only, type: "boolean", description: "If true, only validate the issue and do not create it.", required: false
       end
       # Create a new issue in the database.
+      # @raise [RuntimeError] when the project is missing or inaccessible, the user lacks add_issues,
+      #   the tracker is not one the user may add issues with, or parent_issue_id is given without
+      #   manage_subtasks. These checks also apply when validate_only is true.
       def create_new_issue(project_id:, tracker_id:, subject:, status_id:, priority_id: nil, category_id: nil, version_id: nil, assigned_to_id: nil, description: nil, start_date: nil, due_date: nil, done_ratio: nil, is_private: false, estimated_hours: nil, custom_fields: [], parent_issue_id: nil, relations: [], validate_only: false)
         custom_fields = deep_symbolize_array(custom_fields)
         relations = deep_symbolize_array(relations)
@@ -47,6 +50,12 @@ module RedmineAiHelper
         raise("Project not found. id = #{project_id}") unless project
         raise("Project is not accessible: id = #{project_id}") unless accessible_project?(project)
         raise("Permission denied") unless User.current.allowed_to?(:add_issues, project)
+        unless Issue.allowed_target_trackers(project, User.current).exists?(id: tracker_id)
+          raise("Permission denied: tracker #{tracker_id} is not allowed for new issues in project #{project_id}")
+        end
+        if parent_issue_id && !User.current.allowed_to?(:manage_subtasks, project)
+          raise("Permission denied: managing subtasks is not allowed in project #{project_id}")
+        end
 
         issue = Issue.new
         issue.project_id = project_id

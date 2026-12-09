@@ -2,6 +2,45 @@ require File.expand_path("../../../test_helper", __FILE__)
 require "redmine_ai_helper/util/permission_checker"
 
 class RedmineAiHelper::Util::PermissionCheckerTest < ActiveSupport::TestCase
+  context "PermissionChecker.sub_issue_creatable?" do
+    setup do
+      @project = Project.find(1)
+      @user = User.find(2)
+    end
+
+    should "return true when the user has add_issues and manage_subtasks" do
+      @user.stubs(:allowed_to?).with(:add_issues, @project).returns(true)
+      @user.stubs(:allowed_to?).with(:manage_subtasks, @project).returns(true)
+
+      assert RedmineAiHelper::Util::PermissionChecker.sub_issue_creatable?(project: @project, user: @user)
+    end
+
+    should "return false when the user lacks add_issues" do
+      @user.stubs(:allowed_to?).with(:add_issues, @project).returns(false)
+      @user.stubs(:allowed_to?).with(:manage_subtasks, @project).returns(true)
+
+      assert_not RedmineAiHelper::Util::PermissionChecker.sub_issue_creatable?(project: @project, user: @user)
+    end
+
+    should "return false when the user lacks manage_subtasks" do
+      @user.stubs(:allowed_to?).with(:add_issues, @project).returns(true)
+      @user.stubs(:allowed_to?).with(:manage_subtasks, @project).returns(false)
+
+      assert_not RedmineAiHelper::Util::PermissionChecker.sub_issue_creatable?(project: @project, user: @user)
+    end
+
+    should "default to User.current when user is not specified" do
+      previous = User.current
+      User.current = @user
+      @user.stubs(:allowed_to?).with(:add_issues, @project).returns(true)
+      @user.stubs(:allowed_to?).with(:manage_subtasks, @project).returns(true)
+
+      assert RedmineAiHelper::Util::PermissionChecker.sub_issue_creatable?(project: @project)
+    ensure
+      User.current = previous
+    end
+  end
+
   context "PermissionChecker.module_enabled?" do
     setup do
       @project = Project.find(1)

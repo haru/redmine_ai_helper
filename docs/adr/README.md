@@ -128,3 +128,5 @@ Briefly describe alternatives that were rejected and why.
 | [073](./073-issue-form-aids-reattach-on-rerender.md) | Re-attach the issue form aids on every re-render of #all_attributes | Accepted |
 | [074](./074-ruby-llm-2-2-connection-error-classification.md) | Classify LLM network failures with RubyLLM::ConnectionError | Accepted |
 | [075](./075-time-entry-tool-closed-projects.md) | Apply the AI Helper data access rule to closed projects in the time entry listing | Accepted |
+| [076](./076-conversation-access-owner-scope.md) | Limit chat conversation access to the owner, with administrators exempt | Accepted |
+| [077](./077-sub-issue-creation-authorization.md) | Check Redmine's issue creation permissions before drafting or creating sub-issues | Accepted |

@@ -1,8 +1,8 @@
 ---
 title: Issue AI Features
 type: component
-sources: [S014, S017, S021, S035, S061, S064]
-updated: 2026-11-21
+sources: [S014, S017, S021, S035, S061, S064, S068]
+updated: 2026-12-08
 ---
 
 # Issue AI Features
@@ -47,7 +47,8 @@ more coherent drafts (S014).
 Uses the `sub_issues_draft` template with a JSON schema via **`structured_chat`**
 (see [structured output](./llm-provider-layer.md)); it builds unsaved `Issue`
 objects (`subject`, `description`, `due_date`) for review, driven by the
-`AiHelperSubIssues` JS module (S014).
+`AiHelperSubIssues` JS module (S014). Permissions:
+[Sub-issue Creation Authorization](./sub-issue-creation-authorization.md) (S068).
 
 ## Assignee suggestion
 

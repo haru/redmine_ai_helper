@@ -65,6 +65,26 @@ module ProviderTestAssertions
 end
 ActiveSupport.on_load(:active_support_test_case) { include ProviderTestAssertions }
 
+# Creates non-admin project members for the permission tests.
+module ProjectMemberTestHelper
+  # Creates a user who is a member of the project through a new role that has
+  # the base AI Helper permissions plus the given ones.
+  # @param permissions [Array<Symbol>] permissions added to the base ones
+  # @param project [Project] the project the user joins
+  # @param add_issue_tracker_ids [Array<Integer>, nil] limits add_issues to these
+  #   trackers; nil leaves it unrestricted
+  # @return [Array(User, Role)] the new member and the role
+  def create_project_member(permissions, project: Project.find(1), add_issue_tracker_ids: nil)
+    role = Role.new(name: "Test role #{SecureRandom.hex(4)}", permissions: %i[view_ai_helper view_issues] + permissions)
+    role.set_permission_trackers(:add_issues, add_issue_tracker_ids) if add_issue_tracker_ids
+    role.save!
+    user = User.generate!
+    Member.create!(principal: user, project: project, roles: [ role ])
+    [ user, role ]
+  end
+end
+ActiveSupport.on_load(:active_support_test_case) { include ProjectMemberTestHelper }
+
 # Readers and assertions for the text layer of an rbpdf PDF, shared by the
 # health report PDF export tests. rbpdf writes every drawn text run into a
 # content stream as a "BT x y Td ... [(text)] TJ" operation, so the runs give

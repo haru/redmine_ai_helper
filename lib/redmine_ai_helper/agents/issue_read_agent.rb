@@ -96,11 +96,12 @@ module RedmineAiHelper
       # Generate a draft for sub-issues based on the provided issue and instructions.
       # @param issue [Issue] The issue to base the sub-issues on.
       # @param instructions [String] Instructions for generating the sub-issues draft.
-      # @return [Issue[]] An array of generated sub-issues. Not yet saved.
-      # @raise [PermissionDenied] if the issue is not visible to the user.
+      # @return [Array<Issue>, String] An array of generated sub-issues (not yet saved), or
+      #   "Permission denied" when the issue is not visible to the user or the user lacks
+      #   add_issues or manage_subtasks in the issue's project.
       def generate_sub_issues_draft(issue:, instructions: nil)
         return "Permission denied" unless issue.visible?
-        return "Permission denied" unless User.current.allowed_to?(:add_issues, issue.project)
+        return "Permission denied" unless RedmineAiHelper::Util::PermissionChecker.sub_issue_creatable?(project: issue.project)
 
         prompt = load_prompt("issue_read_agent/sub_issues_draft")
         json_schema = {

@@ -29,6 +29,21 @@ class AiHelperControllerTest < ActionController::TestCase
     RedmineAiHelper::WebCitation.new(url: url, title: title)
   end
 
+  # Creates a conversation of the given user holding one question.
+  def create_owned_conversation(user, content)
+    conversation = FactoryBot.create(:ai_helper_conversation, user: user)
+    conversation.messages << AiHelperMessage.new(role: "user", content: content)
+    conversation
+  end
+
+  def message_count(conversation)
+    AiHelperMessage.where(conversation_id: conversation.id).count
+  end
+
+  def missing_conversation_id
+    AiHelperConversation.maximum(:id) + 1000
+  end
+
   context "AiHelperController" do
     setup do
       @controller = AiHelperController.new
@@ -433,6 +448,162 @@ class AiHelperControllerTest < ActionController::TestCase
         post :chat, params: { id: @project.id, ai_helper_message: { content: "Hello AI" } }
 
         assert_response :success
+      end
+    end
+
+    context "conversation owner check" do
+      setup do
+        # A (user 3) owns the target conversation, B (user 2) is a non-admin
+        # member of the project and C (user 1) is an administrator.
+        Role.find(1).add_permission!(:view_ai_helper)
+        assert_not User.find(2).admin?
+        @a_conversation = create_owned_conversation(User.find(3), "A secret question")
+        @b_conversation = create_owned_conversation(User.find(2), "B own question")
+        @request.session[:user_id] = 2
+      end
+
+      should "not load another user's conversation or switch to it" do
+        @request.session[:ai_helper] = { conversation_id: @b_conversation.id }
+
+        assert_raises(ActiveRecord::RecordNotFound) do
+          get :conversation, params: { id: @project.id, conversation_id: @a_conversation.id }
+        end
+
+        assert_equal @b_conversation.id, session[:ai_helper][:conversation_id]
+      end
+
+      should "not add a later post to another user's conversation after the rejected load" do
+        @request.session[:ai_helper] = { conversation_id: @b_conversation.id }
+        assert_raises(ActiveRecord::RecordNotFound) do
+          get :conversation, params: { id: @project.id, conversation_id: @a_conversation.id }
+        end
+
+        assert_no_difference -> { message_count(@a_conversation) } do
+          post :chat, params: { id: @project.id, ai_helper_message: { content: "B follow-up" } }
+        end
+
+        assert_equal @b_conversation.id, AiHelperMessage.find_by!(content: "B follow-up").conversation_id
+      end
+
+      should "load the user's own conversation and switch to it" do
+        @request.session[:ai_helper] = {}
+
+        get :conversation, params: { id: @project.id, conversation_id: @b_conversation.id }
+
+        assert_response :success
+        assert_equal @b_conversation.id, session[:ai_helper][:conversation_id]
+      end
+
+      should "let an admin load another user's conversation" do
+        @request.session[:user_id] = 1
+
+        get :conversation, params: { id: @project.id, conversation_id: @a_conversation.id }
+
+        assert_response :success
+        assert_includes response.body, "A secret question"
+        assert_equal @a_conversation.id, session[:ai_helper][:conversation_id]
+      end
+
+      should "add an admin's post to the other user's conversation after loading it" do
+        @request.session[:user_id] = 1
+        get :conversation, params: { id: @project.id, conversation_id: @a_conversation.id }
+
+        assert_difference -> { message_count(@a_conversation) }, 1 do
+          post :chat, params: { id: @project.id, ai_helper_message: { content: "admin follow-up" } }
+        end
+
+        assert_equal "admin follow-up", @a_conversation.messages.reload.last.content
+      end
+
+      should "raise RecordNotFound when loading a conversation that does not exist" do
+        assert_raises(ActiveRecord::RecordNotFound) do
+          get :conversation, params: { id: @project.id, conversation_id: missing_conversation_id }
+        end
+      end
+
+      should "list only the admin's own conversations in the history" do
+        @request.session[:user_id] = 1
+
+        get :history, params: { id: @project.id }
+
+        assert_includes assigns(:conversations), @conversation
+        assert_not_includes assigns(:conversations), @a_conversation
+      end
+
+      should "not delete another user's conversation" do
+        assert_no_difference -> { message_count(@a_conversation) } do
+          assert_raises(ActiveRecord::RecordNotFound) do
+            delete :conversation, params: { id: @project.id, conversation_id: @a_conversation.id }
+          end
+        end
+
+        assert AiHelperConversation.exists?(@a_conversation.id)
+      end
+
+      should "delete the user's own displayed conversation and ask for a reload" do
+        @request.session[:ai_helper] = { conversation_id: @b_conversation.id }
+
+        delete :conversation, params: { id: @project.id, conversation_id: @b_conversation.id }
+
+        assert_response :success
+        assert_equal({ "status" => "ok", "reload" => true }, JSON.parse(response.body))
+        assert_not AiHelperConversation.exists?(@b_conversation.id)
+      end
+
+      should "let an admin delete another user's conversation" do
+        @request.session[:user_id] = 1
+
+        delete :conversation, params: { id: @project.id, conversation_id: @a_conversation.id }
+
+        assert_response :success
+        assert_not AiHelperConversation.exists?(@a_conversation.id)
+        assert_equal 0, message_count(@a_conversation)
+      end
+
+      should "raise RecordNotFound when deleting a conversation that does not exist" do
+        assert_raises(ActiveRecord::RecordNotFound) do
+          delete :conversation, params: { id: @project.id, conversation_id: missing_conversation_id }
+        end
+      end
+
+      should "not show another user's conversation left in the session" do
+        @request.session[:ai_helper] = { conversation_id: @a_conversation.id }
+
+        get :reload, params: { id: @project.id }
+
+        assert_response :success
+        assert_not_includes response.body, "A secret question"
+      end
+
+      should "start a new conversation instead of posting to another user's one left in the session" do
+        @request.session[:ai_helper] = { conversation_id: @a_conversation.id }
+
+        assert_no_difference -> { message_count(@a_conversation) } do
+          post :chat, params: { id: @project.id, ai_helper_message: { content: "B new chat" } }
+        end
+
+        conversation = AiHelperConversation.find(session[:ai_helper][:conversation_id])
+        assert_not_equal @a_conversation.id, conversation.id
+        assert_equal 2, conversation.user_id
+        assert_equal [ "B new chat" ], conversation.messages.map(&:content)
+      end
+
+      should "not hand another user's conversation left in the session to the LLM" do
+        @request.session[:ai_helper] = { conversation_id: @a_conversation.id }
+        handed_over = nil
+        llm_mock = mock("RedmineAiHelper::Llm")
+        llm_mock.stubs(:chat).with do |conversation, *|
+          handed_over = conversation
+          true
+        end.returns(AiHelperMessage.new(role: "assistant", content: "The answer"))
+        RedmineAiHelper::Llm.stubs(:new).returns(llm_mock)
+
+        assert_no_difference -> { message_count(@a_conversation) } do
+          post :call_llm, params: { id: @project.id, controller_name: "issues", action_name: "show", content_id: 1, additional_info: { key: "value" } }
+        end
+
+        assert_not_nil handed_over
+        assert_not_equal @a_conversation.id, handed_over.id
       end
     end
 
@@ -2874,6 +3045,143 @@ class AiHelperControllerTest < ActionController::TestCase
       end
     end
 
+    context "sub-issue authorization" do
+      should "refuse to add sub-issues without add_issues" do
+        sign_in_project_member(%i[manage_subtasks])
+
+        assert_no_difference "Issue.count" do
+          post_add_sub_issues(1)
+        end
+
+        assert_response :forbidden
+      end
+
+      should "refuse to generate sub-issues without add_issues and not call the LLM" do
+        sign_in_project_member(%i[manage_subtasks])
+        RedmineAiHelper::Llm.any_instance.expects(:generate_sub_issues).never
+
+        post_generate_sub_issues
+
+        assert_response :forbidden
+      end
+
+      should "let a member with add_issues and manage_subtasks add a sub-issue" do
+        sign_in_project_member(%i[add_issues manage_subtasks])
+
+        assert_difference "Issue.where(parent_id: 1).count", 1 do
+          post_add_sub_issues(1)
+        end
+
+        assert_redirected_to issue_path(Issue.find(1))
+      end
+
+      context "without manage_subtasks" do
+        setup do
+          sign_in_project_member(%i[add_issues])
+        end
+
+        should "refuse to add sub-issues" do
+          assert_no_difference "Issue.count" do
+            post_add_sub_issues(1)
+          end
+
+          assert_response :forbidden
+        end
+
+        should "refuse to generate sub-issues and not call the LLM" do
+          RedmineAiHelper::Llm.any_instance.expects(:generate_sub_issues).never
+
+          post_generate_sub_issues
+
+          assert_response :forbidden
+        end
+      end
+
+      context "with add_issues limited to tracker 2" do
+        setup do
+          @role = sign_in_project_member(%i[add_issues manage_subtasks], add_issue_tracker_ids: [ 2 ])
+        end
+
+        should "reject a draft of a tracker that is not allowed" do
+          assert_no_difference "Issue.count" do
+            post_add_sub_issues(1)
+          end
+
+          assert_tracker_not_allowed("Draft 1")
+        end
+
+        should "add a draft of the allowed tracker" do
+          assert_difference "Issue.where(parent_id: 1, tracker_id: 2).count", 1 do
+            post_add_sub_issues(2)
+          end
+
+          assert_redirected_to issue_path(Issue.find(1))
+        end
+
+        should "keep the earlier draft and stop at the one that is not allowed" do
+          assert_difference "Issue.count", 1 do
+            post_add_sub_issues(2, 1)
+          end
+
+          assert_tracker_not_allowed("Draft 2")
+        end
+
+        should "reject a tracker that does not exist" do
+          assert_no_difference "Issue.count" do
+            post_add_sub_issues(999)
+          end
+
+          assert_tracker_not_allowed("Draft 1")
+        end
+
+        should "reject an allowed tracker that is disabled in the project" do
+          @role.set_permission_trackers(:add_issues, [ 2, 3 ]).save!
+          Project.find(1).trackers.delete(Tracker.find(3))
+
+          assert_no_difference "Issue.count" do
+            post_add_sub_issues(3)
+          end
+
+          assert_tracker_not_allowed("Draft 1")
+        end
+
+        should "offer only allowed trackers, leaving out the parent's tracker" do
+          draft = Issue.new(subject: "Draft", project: Project.find(1))
+          RedmineAiHelper::Llm.any_instance.stubs(:generate_sub_issues).returns([ draft ])
+
+          post_generate_sub_issues
+
+          assert_response :success
+          assert_select "select[name=?]", "sub_issues[0]tracker_id", 1 do
+            assert_select "option[value=?]", "2"
+            assert_select "option[value=?]", "1", 0
+          end
+        end
+      end
+
+      context "with add_issues allowed for no tracker" do
+        setup do
+          sign_in_project_member(%i[add_issues manage_subtasks], add_issue_tracker_ids: [])
+        end
+
+        should "refuse to add sub-issues" do
+          assert_no_difference "Issue.count" do
+            post_add_sub_issues(1)
+          end
+
+          assert_response :forbidden
+        end
+
+        should "refuse to generate sub-issues and not call the LLM" do
+          RedmineAiHelper::Llm.any_instance.expects(:generate_sub_issues).never
+
+          post_generate_sub_issues
+
+          assert_response :forbidden
+        end
+      end
+    end
+
     context "chat sidebar" do
       setup do
         get :reload, params: { id: @project.id }
@@ -2893,5 +3201,34 @@ class AiHelperControllerTest < ActionController::TestCase
         assert_match %r{issue_base:.*\/issues\/__ID__}, @sidebar_html
       end
     end
+  end
+
+  private
+
+  # Signs in a new non-admin member of project 1 whose role has the base
+  # AI Helper permissions plus the given ones. add_issue_tracker_ids limits
+  # add_issues to those trackers (nil leaves it unrestricted).
+  def sign_in_project_member(permissions, add_issue_tracker_ids: nil)
+    user, role = create_project_member(permissions, add_issue_tracker_ids: add_issue_tracker_ids)
+    @request.session[:user_id] = user.id
+    role
+  end
+
+  # Posts add_sub_issues for issue 1 with one checked draft per tracker ID.
+  def post_add_sub_issues(*tracker_ids)
+    drafts = tracker_ids.each_with_index.to_h do |tracker_id, i|
+      [ (i + 1).to_s, { subject: "Draft #{i + 1}", description: "d", tracker_id: tracker_id, check: "1" } ]
+    end
+    post :add_sub_issues, params: { id: 1, sub_issues: drafts, tracker_id: 1 }
+  end
+
+  def assert_tracker_not_allowed(subject)
+    assert_redirected_to issue_path(Issue.find(1))
+    assert_equal I18n.t("ai_helper.error_sub_issue_tracker_not_allowed", subject: subject), flash[:error]
+  end
+
+  def post_generate_sub_issues
+    @request.headers["Content-Type"] = "application/json"
+    post :generate_sub_issues, params: { id: 1 }, body: { instructions: "x" }.to_json
   end
 end

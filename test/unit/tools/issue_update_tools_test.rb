@@ -436,6 +436,64 @@ class IssueUpdateToolsTest < ActiveSupport::TestCase
       end
     end
 
+    context "create_new_issue authorization" do
+      context "with add_issues limited to tracker 2" do
+        setup do
+          sign_in_project_member(%i[add_issues manage_subtasks], add_issue_tracker_ids: [ 2 ])
+        end
+
+        should "reject a tracker that is not allowed" do
+          assert_create_denied(/tracker 1 is not allowed/, tracker_id: 1)
+        end
+
+        should "reject a tracker that is not allowed when validate_only is true" do
+          assert_create_denied(/tracker 1 is not allowed/, tracker_id: 1, validate_only: true)
+        end
+
+        should "reject a tracker that does not exist" do
+          assert_create_denied(/tracker 999 is not allowed/, tracker_id: 999)
+        end
+
+        should "create an issue of the allowed tracker" do
+          assert_difference "Issue.count", 1 do
+            create_issue(tracker_id: 2)
+          end
+        end
+
+        should "create a sub-issue of the allowed tracker with manage_subtasks" do
+          assert_difference "Issue.count", 1 do
+            create_issue(tracker_id: 2, parent_issue_id: 1)
+          end
+
+          assert_equal 1, Issue.order(:id).last.parent_id
+        end
+      end
+
+      context "without manage_subtasks" do
+        setup do
+          sign_in_project_member(%i[add_issues])
+        end
+
+        should "reject a parent issue" do
+          assert_create_denied(/managing subtasks is not allowed/, parent_issue_id: 1)
+        end
+
+        should "reject a parent issue when validate_only is true" do
+          assert_create_denied(/managing subtasks is not allowed/, parent_issue_id: 1, validate_only: true)
+        end
+
+        should "not reveal whether the parent issue exists" do
+          assert_create_denied(/managing subtasks is not allowed/, parent_issue_id: 999_999)
+        end
+
+        should "create an issue without a parent" do
+          assert_difference "Issue.count", 1 do
+            create_issue
+          end
+        end
+      end
+    end
+
     context "write_tool?" do
       should "mark create_new_issue as a write tool" do
         tool_class = RedmineAiHelper::Tools::IssueUpdateTools.tool_classes.find { |tc| tc.name.end_with?("::CreateNewIssue") }
@@ -448,6 +506,25 @@ class IssueUpdateToolsTest < ActiveSupport::TestCase
 
         assert_equal true, tool_class.write_tool?
       end
+    end
+  end
+
+  private
+
+  # Makes a new non-admin member of project 1 the current user.
+  # add_issue_tracker_ids limits add_issues to those trackers.
+  def sign_in_project_member(permissions, add_issue_tracker_ids: nil)
+    User.current, = create_project_member(permissions, add_issue_tracker_ids: add_issue_tracker_ids)
+  end
+
+  def create_issue(**args)
+    @provider.create_new_issue(project_id: 1, tracker_id: 1, status_id: 1, subject: "authorization", **args)
+  end
+
+  def assert_create_denied(message, **args)
+    assert_no_difference "Issue.count" do
+      error = assert_raises(RuntimeError) { create_issue(**args) }
+      assert_match message, error.message
     end
   end
 end

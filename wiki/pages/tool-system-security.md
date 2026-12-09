@@ -1,8 +1,8 @@
 ---
 title: Tool System Security & Read-Only Mode
 type: component
-sources: [S008, S016, S026, S033, S034]
-updated: 2026-11-21
+sources: [S008, S016, S026, S033, S034, S068]
+updated: 2026-12-09
 ---
 
 # Tool System Security & Read-Only Mode
@@ -30,6 +30,8 @@ Per-tool permission checks, read-only filtering and write safety. Split from [To
 - **Write checks**: write tools call `accessible_project?` first, then
   `User.current.allowed_to?(:action, project)` — a project outside the
   data-access scope must not be written to either (S008, S034).
+  `create_new_issue` additionally checks the tracker and `manage_subtasks`; see
+  [Sub-Issue Creation Authorization](./sub-issue-creation-authorization.md) (S068).
 - **Repository tools**: `RepositoryTools` enforces Redmine's own repository
   permissions the way Redmine maps them — `:browse_repository` for repository
   info, file info, file contents and diffs, `:view_changesets` for revision

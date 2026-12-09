@@ -12,6 +12,7 @@ class AiHelperController < ApplicationController
   include ActionController::Live
   include RedmineAiHelper::Logger
   include AiHelper::Streaming
+  include AiHelper::SubIssueCreation
   include AiHelperHelper
   include RedmineAiHelper::Export::PDF::ProjectHealthPdfHelper
   # include_all_helpers is off in Redmine, so the health report view needs
@@ -36,6 +37,7 @@ class AiHelperController < ApplicationController
   before_action :find_project, except: [ :issue_summary, :wiki_summary, :generate_issue_summary, :generate_wiki_summary, :generate_issue_reply, :generate_sub_issues, :add_sub_issues, :similar_issues ]
   before_action :find_user, :create_session, :find_conversation, except: [ :api_create_health_report ]
   before_action :authorize
+  before_action :authorize_sub_issue_creation, only: [ :generate_sub_issues, :add_sub_issues ]
 
   # Display the chat form in the sidebar
   # @return [void]
@@ -69,15 +71,17 @@ class AiHelperController < ApplicationController
 
   # Load the specified conversation
   # If the request is a delete request, delete the conversation
+  # Only the owner and administrators can reach it; anyone else gets the same
+  # 404 as for a conversation that does not exist.
   def conversation
+    requested = AiHelperConversation.visible(@user).find(params[:conversation_id])
     if request.delete?
-      conversation = AiHelperConversation.find(params[:conversation_id])
-      need_reload = conversation.id == @conversation.id
-      conversation.destroy!
+      need_reload = requested.id == @conversation.id
+      requested.destroy!
       session[:ai_helper] = {} if need_reload
       return render json: { status: "ok", reload: need_reload }
     end
-    @conversation = AiHelperConversation.find(params[:conversation_id])
+    @conversation = requested
     set_conversation_id(@conversation.id)
     reload
   end
@@ -243,8 +247,7 @@ class AiHelperController < ApplicationController
     instructions = data["instructions"]
     subissues = llm.generate_sub_issues(issue: @issue, instructions: instructions)
 
-    trackers = @issue.allowed_target_trackers
-    trackers = trackers.reject do |tracker|
+    trackers = addable_trackers.reject do |tracker|
       @issue.tracker_id != tracker.id && tracker.disabled_core_fields.include?("parent_issue_id")
     end
     trackers_options_for_select = trackers.collect { |t| [ t.name, t.id ] }
@@ -266,11 +269,17 @@ class AiHelperController < ApplicationController
 
   # Add sub-issues to the current issue
   def add_sub_issues
+    addable_tracker_ids = addable_trackers.ids
     params[:sub_issues].each do |issue_param_array|
       issue_param = issue_param_array[1].permit(:subject, :description, :tracker_id, :check, :fixed_version_id, :assigned_to_id)
       next unless issue_param[:check]
 
       issue = build_sub_issue_from_param(issue_param)
+
+      unless addable_tracker_ids.include?(issue.tracker_id)
+        flash[:error] = l("ai_helper.error_sub_issue_tracker_not_allowed", subject: issue.subject)
+        redirect_to issue_path(@issue) and return # rubocop:disable Lint/NonLocalExitFromIterator
+      end
 
       unless apply_assignee_to_sub_issue(issue, issue_param)
         flash[:error] = l("ai_helper.error_invalid_assignee", subject: issue.subject)
@@ -736,29 +745,6 @@ class AiHelperController < ApplicationController
     response.stream.write("event: health_report_saved\ndata: {\"report_id\": #{report.id}}\n\n")
   end
 
-  def build_sub_issue_from_param(issue_param)
-    issue = Issue.new
-    issue.author = User.current
-    issue.project = @issue.project
-    issue.parent_id = @issue.id
-    issue.subject = issue_param[:subject]
-    issue.description = issue_param[:description]
-    issue.tracker_id = issue_param[:tracker_id]
-    issue.fixed_version_id = issue_param[:fixed_version_id] if issue_param[:fixed_version_id].present?
-    issue
-  end
-
-  def apply_assignee_to_sub_issue(issue, issue_param)
-    return true if issue_param[:assigned_to_id].blank?
-
-    assignee_id = issue_param[:assigned_to_id].to_i
-    tracker = Tracker.find_by(id: issue.tracker_id)
-    return false unless tracker && @issue.project.assignable_users(tracker).exists?(assignee_id)
-
-    issue.assigned_to_id = assignee_id
-    true
-  end
-
   def validate_completion_input(data, context_type)
     text = data["text"]
     cursor_position = data["cursor_position"]
@@ -850,10 +836,11 @@ class AiHelperController < ApplicationController
   end
 
   # Retrieve the conversation from the session-stored conversation ID.
-  # If the conversation does not exist, create a new one.
+  # If the conversation does not exist or is not visible to the user (another
+  # user's conversation, unless the user is an admin), create a new one.
   def find_conversation
     if conversation_id
-      @conversation = AiHelperConversation.find_by(id: conversation_id)
+      @conversation = AiHelperConversation.visible(@user).find_by(id: conversation_id)
       return if @conversation
     end
     @conversation = AiHelperConversation.new
