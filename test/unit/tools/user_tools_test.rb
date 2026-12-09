@@ -4,6 +4,9 @@ class UserToolsTest < ActiveSupport::TestCase
   fixtures :projects, :issues, :issue_statuses, :trackers, :enumerations, :users, :issue_categories, :versions, :custom_fields, :custom_values, :groups_users, :members, :member_roles, :roles, :user_preferences
   include RedmineAiHelper::Tools
 
+  # Login prefix of the users created for the visibility tests, so find_user can list them.
+  VISIBILITY_LOGIN_PREFIX = "vis-"
+
   context "UserTools" do
     setup do
       User.current = User.find(1)
@@ -17,6 +20,22 @@ class UserToolsTest < ActiveSupport::TestCase
 
         assert_equal @users.count, result[:total]
         assert_equal @users.map(&:id).sort, result[:users].map { |u| u[:id] }.sort
+      end
+
+      should "run a users query that the SQL capture sees" do
+        _result, sqls = capture_sql { @provider.list_users }
+
+        assert_not_empty sqls.grep(/\busers\b/)
+      end
+
+      should "sort by last_login_on descending by default" do
+        first, second, third = @users.order(:id).first(3)
+        # Neither ascending nor descending id order gives the expected result.
+        second.update_column(:last_login_on, 3.days.from_now)
+        third.update_column(:last_login_on, 2.days.from_now)
+        first.update_column(:last_login_on, 1.day.from_now)
+
+        assert_equal [ second.id, third.id, first.id ], listed_ids.first(3)
       end
 
       should "success with limit" do
@@ -98,21 +117,30 @@ class UserToolsTest < ActiveSupport::TestCase
         end
       end
 
-      should "refuse date_fields that is not an Array" do
-        assert_refused("Invalid date_fields: expected Array, got {}") do
-          @provider.list_users(query: { date_fields: {} })
-        end
-        assert_refused("Invalid date_fields: expected Array, got \"x\"") do
-          @provider.list_users(query: { date_fields: "x" })
-        end
-        assert_refused("Invalid date_fields: expected Array, got false") do
-          @provider.list_users(query: { date_fields: false })
+      [ [ {}, "{}" ], [ "x", "\"x\"" ], [ false, "false" ] ].each do |value, shown|
+        should "refuse date_fields #{shown}" do
+          assert_refused("Invalid date_fields: expected Array, got #{shown}") do
+            @provider.list_users(query: { date_fields: value })
+          end
         end
       end
 
-      should "refuse an element that is not a Hash" do
-        assert_refused("Invalid date_fields[0]: expected Hash, got 1") { list_with_date_fields(1) }
-        assert_refused("Invalid date_fields[0]: expected Hash, got nil") { list_with_date_fields(nil) }
+      [ [ 1, "1" ], [ nil, "nil" ] ].each do |value, shown|
+        should "refuse the element #{shown}" do
+          assert_refused("Invalid date_fields[0]: expected Hash, got #{shown}") { list_with_date_fields(value) }
+        end
+      end
+
+      should "not filter when date_fields is empty" do
+        assert_equal @users.count, @provider.list_users(query: { date_fields: [] })[:total]
+      end
+
+      should "cut a long value that is not a String to 100 characters" do
+        value = Array.new(100, 1)
+
+        assert_refused("Invalid date_fields: expected Hash, got #{value.inspect.truncate(100)}".sub("date_fields:", "date_fields[0]:")) do
+          list_with_date_fields(value)
+        end
       end
 
       %i[field_name operator value].each do |key|
@@ -143,6 +171,17 @@ class UserToolsTest < ActiveSupport::TestCase
           user.update_columns(last_login_on: time, created_on: time || Time.utc(2018, 1, 1))
         end
         never_logged_in = users[3]
+        before, _on_boundary, after, never = users.first(4).map(&:id)
+
+        # Spelled out by hand, independently of how the condition is built.
+        created = list_with_date_fields(date_field(field_name: "created_on", operator: ">", value: boundary))
+        assert_includes created[:users].map { |u| u[:id] }, after
+        assert_not_includes created[:users].map { |u| u[:id] }, before
+        last_login = list_with_date_fields(date_field(field_name: "last_login_on", operator: "<", value: boundary))
+        found = last_login[:users].map { |u| u[:id] }
+        assert_includes found, before
+        assert_includes found, never
+        assert_not_includes found, after
 
         %w[created_on last_login_on].each do |field|
           [ "=", "!=", ">", "<", ">=", "<=" ].each do |operator|
@@ -153,7 +192,7 @@ class UserToolsTest < ActiveSupport::TestCase
             result = list_with_date_fields(date_field(field_name: field, operator: operator, value: boundary))
 
             assert_equal expected, result[:users].map { |u| u[:id] }.sort, "#{field} #{operator}"
-            assert_includes expected, never_logged_in.id if field == "last_login_on" && operator.start_with?("<")
+            assert_includes result[:users].map { |u| u[:id] }, never_logged_in.id if field == "last_login_on" && operator.start_with?("<")
           end
         end
       end
@@ -184,13 +223,13 @@ class UserToolsTest < ActiveSupport::TestCase
         end
       end
 
-      should "refuse a sort that is not a Hash" do
-        assert_refused("Invalid sort: expected Hash, got []") { @provider.list_users(query: { sort: [] }) }
-        assert_refused("Invalid sort: expected Hash, got \"id\"") { @provider.list_users(query: { sort: "id" }) }
-        assert_refused("Invalid sort: expected Hash, got false") { @provider.list_users(query: { sort: false }) }
+      [ [ [], "[]" ], [ "id", "\"id\"" ], [ false, "false" ] ].each do |value, shown|
+        should "refuse sort #{shown}" do
+          assert_refused("Invalid sort: expected Hash, got #{shown}") { @provider.list_users(query: { sort: value }) }
+        end
       end
 
-      [ "hashed_password", "" ].each do |field_name|
+      [ "hashed_password", "", "ID" ].each do |field_name|
         should "refuse sort.field_name #{field_name.inspect}" do
           assert_refused("Invalid sort.field_name: #{field_name.inspect}. Allowed: #{sort_field_list}") do
             @provider.list_users(query: { sort: { field_name: field_name, order: "asc" } })
@@ -216,12 +255,81 @@ class UserToolsTest < ActiveSupport::TestCase
         assert_refused("Invalid name: expected String, got 1") { @provider.find_user(name: 1) }
       end
 
+      should "report the first failing argument in the order of the contract" do
+        log_in_member("all")
+        bad_date = [ date_field(operator: "LIKE") ]
+
+        assert_refused("Invalid limit: expected positive Integer, got 0") do
+          @provider.list_users(query: { limit: 0, status: "x" })
+        end
+        assert_refused("Permission denied: status \"locked\" can only be listed by administrators") do
+          @provider.list_users(query: { status: "locked", date_fields: bad_date })
+        end
+        assert_refused("Invalid date_fields[0].operator: \"LIKE\". Allowed: =, !=, >, <, >=, <=") do
+          @provider.list_users(query: { date_fields: bad_date, sort: "id" })
+        end
+      end
+
+      should "return an error from the chat tool instead of raising" do
+        tool = UserTools.tool_classes.find { |t| t.name.end_with?("ListUsers") }.new
+
+        assert_refused("Invalid sort.order: \"up\". Allowed: asc, desc") do
+          tool.call("query" => { "sort" => { "field_name" => "id", "order" => "up" } })
+        end
+      end
+
       should "accept every allowed sort and a limit of one" do
         %w[id login firstname lastname created_on last_login_on].each do |field_name|
           %w[asc desc].each do |order|
             result = @provider.list_users(query: { limit: 1, sort: { field_name: field_name, order: order } })
 
             assert_equal 1, result[:users]&.size, "#{field_name} #{order}: #{result.inspect}"
+          end
+        end
+      end
+    end
+
+    context "unknown keys" do
+      query_keys = "limit, status, date_fields, sort"
+
+      should "refuse an unknown key in query" do
+        assert_refused("Invalid query: unknown key \"name\". Allowed: #{query_keys}") do
+          @provider.list_users(query: { "name" => "john" })
+        end
+      end
+
+      should "refuse an unknown key in sort" do
+        assert_refused("Invalid sort: unknown key \"direction\". Allowed: field_name, order") do
+          @provider.list_users(query: { sort: { field_name: "id", order: "asc", direction: "desc" } })
+        end
+      end
+
+      should "refuse an unknown key in a date_fields element" do
+        assert_refused("Invalid date_fields[0]: unknown key \"type\". Allowed: field_name, operator, value") do
+          list_with_date_fields(date_field.merge(type: "date"))
+        end
+      end
+    end
+
+    context "limit and name bounds" do
+      [ 2**31, 10**30 ].each do |limit|
+        should "refuse limit #{limit}" do
+          assert_refused("Invalid limit: #{limit}. Allowed: 1 to 2147483647") do
+            @provider.list_users(query: { limit: limit })
+          end
+        end
+      end
+
+      should "accept the largest limit" do
+        result = @provider.list_users(query: { limit: (2**31) - 1 })
+
+        assert_equal @users.count, result[:users].size
+      end
+
+      [ "", "  " ].each do |name|
+        should "refuse a blank find_user name #{name.inspect}" do
+          assert_refused("Invalid name: expected non-blank String, got #{name.inspect}") do
+            @provider.find_user(name: name)
           end
         end
       end
@@ -240,10 +348,9 @@ class UserToolsTest < ActiveSupport::TestCase
         requester = log_in_member("members_of_visible_projects")
 
         listed = @provider.list_users
-        listed_ids = listed[:users].map { |u| u[:id] }
         found_ids = find_visibility_ids
 
-        [ listed_ids, found_ids ].each do |ids|
+        [ listed[:users].map { |u| u[:id] }, found_ids ].each do |ids|
           assert_includes ids, requester.id
           assert_includes ids, @colleague.id
           assert_not_includes ids, @outsider.id
@@ -256,10 +363,10 @@ class UserToolsTest < ActiveSupport::TestCase
       should "return other active users to a non-admin who sees all users" do
         log_in_member("all")
 
-        listed_ids = @provider.list_users[:users].map { |u| u[:id] }
+        ids = listed_ids
         found_ids = find_visibility_ids
 
-        assert_includes listed_ids, @outsider.id
+        assert_includes ids, @outsider.id
         assert_includes found_ids, @outsider.id
         assert_not_includes found_ids, @locked.id
         assert_not_includes found_ids, @registered.id
@@ -278,17 +385,15 @@ class UserToolsTest < ActiveSupport::TestCase
       should "accept status active for a non-admin" do
         log_in_member("members_of_visible_projects")
 
-        result = @provider.list_users(query: { status: "active" })
-
-        assert_includes result[:users].map { |u| u[:id] }, @colleague.id
+        assert_includes listed_ids(status: "active"), @colleague.id
       end
 
       should "return every user to an administrator" do
         found_ids = find_visibility_ids
 
         [ @colleague, @outsider, @locked, @registered ].each { |user| assert_includes found_ids, user.id }
-        assert_includes @provider.list_users(query: { status: "locked" })[:users].map { |u| u[:id] }, @locked.id
-        assert_includes @provider.list_users(query: { status: "registered" })[:users].map { |u| u[:id] }, @registered.id
+        assert_includes listed_ids({ status: "locked" }), @locked.id
+        assert_includes listed_ids({ status: "registered" }), @registered.id
       end
     end
 
@@ -335,27 +440,26 @@ class UserToolsTest < ActiveSupport::TestCase
     sqls
   end
 
-  def visibility_login_prefix
-    "vis-"
-  end
-
   # A user with the common login prefix who is a member of the project.
   def visibility_member(name, project, status: User::STATUS_ACTIVE)
-    user = User.generate!(login: "#{visibility_login_prefix}#{name}")
+    user = User.generate!(login: "#{VISIBILITY_LOGIN_PREFIX}#{name}", status: status)
     create_member_with_exact_permissions([ :view_issues ], project: project, user: user)
-    user.update_column(:status, status)
     user
   end
 
   # Makes a new non-admin member of project 1 the current user.
   def log_in_member(users_visibility)
-    user, _role = create_project_member([], users_visibility: users_visibility)
-    user.update_column(:login, "#{visibility_login_prefix}requester")
+    requester = User.generate!(login: "#{VISIBILITY_LOGIN_PREFIX}requester")
+    user, _role = create_project_member([], users_visibility: users_visibility, user: requester)
     User.current = User.find(user.id)
   end
 
+  def listed_ids(query = {})
+    @provider.list_users(query: query)[:users].map { |u| u[:id] }
+  end
+
   def find_visibility_ids
-    @provider.find_user(name: visibility_login_prefix)[:users].map { |u| u[:id] }
+    @provider.find_user(name: VISIBILITY_LOGIN_PREFIX)[:users].map { |u| u[:id] }
   end
 
   def assert_no_sql_contains(sqls, text)

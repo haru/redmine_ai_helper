@@ -216,3 +216,7 @@ A concrete, checkable rule to apply when generating future code.
 | [CRF-130](./130-issue-write-tests-missed-second-conditions.md) | Issue write authorization tests never drove the second condition of two-part guards or a renamed argument | test-gap | Local AI review | AGENTS.md |
 | [CRF-131](./131-user-refusals-raised-and-dropped-custom-field.md) | Issue write tools raised on user-caused refusals and silently dropped a custom field not enabled for the issue | error-handling | Local AI review | Not yet |
 | [CRF-132](./132-issue-write-checks-and-test-setup-duplicated.md) | Issue write checks repeated a 13-argument call and the visibility rule, and tests repeated the member setup | readability | Local AI review | AGENTS.md |
+| [CRF-133](./133-tool-arguments-silently-widened-results.md) | User tools accepted arguments that widened the result or raised | edge-case | Local AI review | Not yet |
+| [CRF-134](./134-tool-descriptions-did-not-match-behaviour.md) | Tool descriptions and YARD did not match what the user tools do | doc-comment | Local AI review | Not yet |
+| [CRF-135](./135-user-tools-tests-missed-entry-points-and-controls.md) | User tools tests missed the MCP refusal and visibility paths and a capture control | test-gap | Local AI review | Not yet |
+| [CRF-136](./136-user-tools-copied-value-formatter.md) | User tools copied the refused-value formatter and repeated test code | readability | Local AI review | Not yet |

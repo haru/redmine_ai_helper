@@ -426,6 +426,13 @@ module RedmineAiHelper
       end
     end
 
+    # A refused value as shown in an error message, cut to 100 characters.
+    # @param value [Object] the value given by the caller
+    # @return [String]
+    def describe_value(value)
+      value.is_a?(String) ? value.truncate(100).inspect : value.inspect.truncate(100)
+    end
+
     def format_named_record(obj)
       return nil unless obj
 

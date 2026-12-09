@@ -185,6 +185,31 @@ class AiHelperMcpControllerTest < ActionController::TestCase
       users = JSON.parse(body.dig("result", "content", 0, "text"))["users"]
       assert_equal([ User.where(type: "User", status: User::STATUS_ACTIVE).minimum(:id) ], users.map { |u| u["id"] })
     end
+
+    should "apply the requester's visibility to list_users" do
+      requester, _role = create_project_member([], users_visibility: "members_of_visible_projects")
+      outsider = User.generate!
+      create_member_with_exact_permissions([ :view_issues ], project: Project.find(2), user: outsider)
+      @request.headers["X-Redmine-API-Key"] = requester.api_key
+      post :handle_request, body: tools_call_payload("list_users", { query: {} }), as: :json
+      body = JSON.parse(@response.body)
+
+      assert_equal false, body.dig("result", "isError"), body.inspect
+      ids = JSON.parse(body.dig("result", "content", 0, "text"))["users"].map { |u| u["id"] }
+      assert_includes ids, requester.id
+      assert_not_includes ids, outsider.id
+    end
+
+    should "return a list_users refusal as an MCP error" do
+      requester, _role = create_project_member([])
+      @request.headers["X-Redmine-API-Key"] = requester.api_key
+      post :handle_request, body: tools_call_payload("list_users", { query: { status: "locked" } }), as: :json
+      body = JSON.parse(@response.body)
+
+      assert_equal true, body.dig("result", "isError")
+      assert_equal "Permission denied: status \"locked\" can only be listed by administrators",
+                   body.dig("result", "content", 0, "text")
+    end
   end
 
   # ─── tools/call write tools (T020) ─────────────────────────────────────────

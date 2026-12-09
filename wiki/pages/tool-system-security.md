@@ -37,7 +37,7 @@ Per-tool permission checks, read-only filtering and write safety. Split from [To
   Both issue write tools check each changed field, comment, parent and relation
   the way Redmine does; see
   [Issue Write Tools Authorization](./issue-write-tools-authorization.md) (S070).
-- **User tools**: `UserTools` checks every argument against the schema before any
+- **User tools**: `UserTools` refuses undeclared keys and blank names, and checks every argument against the schema before any
   query, because chat tool calls are not validated. SQL column and operator texts
   come from constants, never from the caller. Both tools return only
   `User.visible` users, and only an administrator may list locked or registered

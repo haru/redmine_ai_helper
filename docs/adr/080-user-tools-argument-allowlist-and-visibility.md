@@ -11,7 +11,7 @@ Both `list_users` and `find_user` also searched all users without `Principal.vis
 
 ## Decision
 
-- Treat every argument of the two tools as unvalidated input. `list_users` checks the whole `query` against the schema's types and enums before any query runs, and stops at the first invalid argument.
+- Treat every argument of the two tools as unvalidated input. `list_users` checks the whole `query` against the schema's types and enums before any query runs, and stops at the first invalid argument. A key the schema does not declare is refused, not ignored, and `limit` has an upper bound (2**31 - 1) because a larger number fails in the database. `find_user` refuses a blank name, which would match everyone.
 - The column name and the operator in the SQL condition come from frozen constants keyed by the allowed input strings (`DATE_FIELD_COLUMNS`, `DATE_OPERATORS`), never from the caller. The value stays a bind parameter. The comparison itself is unchanged, so allowed requests return what they returned before.
 - A refusal is raised as `BaseTools::UserError` and returned as `{ error: message }` through `user_errors_as_result`. Refused values are cut to 100 characters. Database failures still raise.
 - Both tools start from `User.visible(User.current)`, Redmine's own rule.
@@ -19,7 +19,8 @@ Both `list_users` and `find_user` also searched all users without `Principal.vis
 
 ## Consequences
 
-- Positive: no caller string reaches the SQL text, and the tools show the same users as Redmine's profile page.
+- Positive: no caller string reaches the SQL text, and both tools apply the visibility rule of Redmine's profile page (`list_users` additionally lists only `User` records).
+- Positive: a mistyped filter key no longer returns an unfiltered list that looks filtered.
 - Positive: a wrong status, sort or limit no longer returns an empty list or raises inside the agent's tool loop; the model sees the reason and can retry.
 - Negative: a `limit` sent as a string, which `Integer()` used to accept, is now refused.
 - Negative: non-administrators see fewer users than before. This is the intended correction.
