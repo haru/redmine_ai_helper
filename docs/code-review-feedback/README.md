@@ -220,3 +220,7 @@ A concrete, checkable rule to apply when generating future code.
 | [CRF-134](./134-tool-descriptions-did-not-match-behaviour.md) | Tool descriptions and YARD did not match what the user tools do | doc-comment | Local AI review | Not yet |
 | [CRF-135](./135-user-tools-tests-missed-entry-points-and-controls.md) | User tools tests missed the MCP refusal and visibility paths and a capture control | test-gap | Local AI review | Not yet |
 | [CRF-136](./136-user-tools-copied-value-formatter.md) | User tools copied the refused-value formatter and repeated test code | readability | Local AI review | Not yet |
+| [CRF-137](./137-permission-override-raised-on-string-action.md) | Permission override raised on a String action that Redmine answers false for | edge-case | Local AI review | Not yet |
+| [CRF-138](./138-nil-delegation-test-passed-without-super.md) | Tests of the nil action passed even if the override answered by itself | test-gap | Local AI review | Not yet |
+| [CRF-139](./139-permission-list-built-on-every-check.md) | Permission check built a filtered permission list on every call | performance | Local AI review | Not yet |
+| [CRF-140](./140-permission-list-constant-copied-across-tests.md) | The AI Helper permission list was written out in three test files | readability | Local AI review | AGENTS.md |

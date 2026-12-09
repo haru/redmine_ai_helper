@@ -1,8 +1,8 @@
 ---
 title: Conversation Access Scope
 type: decision
-sources: [S067]
-updated: 2026-12-08
+sources: [S067, S072]
+updated: 2026-12-09
 ---
 
 # Conversation Access Scope
@@ -22,6 +22,12 @@ Who can reach a chat conversation from the web UI (ADR-076, S067). Part of the
   list stays own-only, also for admins (S067).
 - The scope takes the user explicitly. An implicit `User.current` could differ
   from the controller's `@user` without a test noticing (S067).
+
+## Anonymous user
+
+The owner scope cannot separate visitors who are not logged in, so the anonymous
+user holds no AI Helper permission: see
+[Anonymous User Access](./anonymous-user-access.md) (ADR-081, S072).
 
 ## Not affected
 

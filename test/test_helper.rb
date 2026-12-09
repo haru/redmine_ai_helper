@@ -79,6 +79,13 @@ module ToolResultAssertions
 end
 ActiveSupport.on_load(:active_support_test_case) { include ToolResultAssertions }
 
+# Every permission of the ai_helper module. Written out by hand rather than read
+# from Redmine::AccessControl, so tests do not mirror the implementation.
+AI_HELPER_PERMISSIONS = %i[
+  view_ai_helper settings_ai_helper delete_ai_helper_health_reports
+  edit_ai_helper_health_reports manage_ai_helper_global_custom_commands
+].freeze
+
 # Creates non-admin project members for the permission tests.
 module ProjectMemberTestHelper
   # Creates a user who is a member of the project through a new role that has
