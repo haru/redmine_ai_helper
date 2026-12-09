@@ -207,3 +207,7 @@ A concrete, checkable rule to apply when generating future code.
 | [CRF-121](./121-sub-issue-permission-docs-and-yard-inexact.md) | Sub-issue permission YARD, ADR, wiki and tool description were inexact or incomplete | doc-comment | Local AI review | Not yet |
 | [CRF-122](./122-sub-issue-permission-check-duplicated-in-three-places.md) | The add_issues and manage_subtasks check was written in three places and the test member setup in five | readability | Local AI review | Not yet |
 | [CRF-123](./123-sub-issue-403-page-inserted-as-draft.md) | The sub-issue generator inserted a 403 page into the issue screen as if it were a draft | error-handling | Local AI review | Not yet |
+| [CRF-124](./124-blank-enum-value-raised-in-authorization-check.md) | A blank command_type or user_scope raised in the authorization check and gave a 500 | error-handling | Local AI review | Not yet |
+| [CRF-125](./125-new-before-action-guard-masked-by-other-guards-in-tests.md) | Tests for the new authorize_ai_helper guard were masked by other guards | test-gap | Local AI review | Not yet |
+| [CRF-126](./126-custom-command-docs-overstated-admin-and-list-behaviour.md) | Custom command docs overstated admin access, the lists and the 404 | doc-comment | Local AI review | Not yet |
+| [CRF-127](./127-custom-command-helpers-duplicated-in-model-controller-and-tests.md) | Custom command rule and test member setup were duplicated | readability | Local AI review | Not yet |

@@ -138,8 +138,7 @@ module AiHelper
         @other_project = Project.find(2)
         @other_project.enable_module!(:ai_helper)
         @creator = project_member([ :view_ai_helper ])
-        Member.create!(principal: @creator, project: @other_project,
-                       roles: [ Role.create!(name: "Cmd role #{SecureRandom.hex(4)}", permissions: [ :view_ai_helper ]) ])
+        create_member_with_exact_permissions([ :view_ai_helper ], project: @other_project, user: @creator)
         @q_command = AiHelperCustomCommand.create!(name: "q-command", prompt: "q", command_type: :project,
                                                    project: @other_project, user: @creator)
         @q_limited = AiHelperCustomCommand.create!(name: "q-limited", prompt: "q", command_type: :user,
@@ -209,7 +208,7 @@ module AiHelper
         assert_response :success
       end
 
-      should "forbid moving a common user command into a project the user cannot use" do
+      should "forbid moving a common user command to a project command without a project URL" do
         common = AiHelperCustomCommand.create!(name: "my-common", prompt: "c", command_type: :user,
                                                user_scope: :common, user: @creator)
 
@@ -220,6 +219,170 @@ module AiHelper
         common.reload
         assert_equal "user", common.command_type
         assert_nil common.project_id
+      end
+    end
+
+    # A common user command is not tied to a project and the user is its creator,
+    # so only the view_ai_helper check of a project URL can refuse these requests.
+    context "common user commands on a project URL without view_ai_helper" do
+      setup do
+        @plain = project_member([ :view_issues ])
+        @request.session[:user_id] = @plain.id
+        @common = AiHelperCustomCommand.create!(name: "plain-common", prompt: "p", command_type: :user,
+                                                user_scope: :common, user: @plain)
+      end
+
+      should "forbid create" do
+        assert_no_difference "AiHelperCustomCommand.count" do
+          post :create, params: { id: @project.id, ai_helper_custom_command: common_command_params("plain-new") }
+        end
+        assert_response :forbidden
+      end
+
+      should "forbid edit, update and destroy" do
+        get :edit, params: { id: @project.id, custom_command_id: @common.id }
+        assert_response :forbidden
+
+        patch :update, params: { id: @project.id, custom_command_id: @common.id,
+                                 ai_helper_custom_command: { prompt: "changed" } }
+        assert_response :forbidden
+        assert_equal "p", @common.reload.prompt
+        assert_nil @common.project_id
+
+        assert_no_difference "AiHelperCustomCommand.count" do
+          delete :destroy, params: { id: @project.id, custom_command_id: @common.id }
+        end
+        assert_response :forbidden
+      end
+
+      should "forbid an administrator in a closed project" do
+        @project.update_column(:status, Project::STATUS_CLOSED)
+        @request.session[:user_id] = 1
+
+        assert_no_difference "AiHelperCustomCommand.count" do
+          post :create, params: { id: @project.id, ai_helper_custom_command: common_command_params("closed-common") }
+        end
+        assert_response :forbidden
+      end
+
+      should "forbid an administrator when the module is disabled or the project is archived" do
+        @request.session[:user_id] = 1
+        @project.disable_module!(:ai_helper)
+
+        assert_no_difference "AiHelperCustomCommand.count" do
+          post :create, params: { id: @project.id, ai_helper_custom_command: common_command_params("off-common") }
+        end
+        assert_response :forbidden
+
+        @project.enable_module!(:ai_helper)
+        @project.update_column(:status, Project::STATUS_ARCHIVED)
+
+        assert_no_difference "AiHelperCustomCommand.count" do
+          post :create, params: { id: @project.id, ai_helper_custom_command: common_command_params("arch-common") }
+        end
+        assert_response :forbidden
+      end
+    end
+
+    context "non-admin owners of project-bound commands on the project's own URL" do
+      setup do
+        @owner = project_member([ :view_ai_helper ])
+        @request.session[:user_id] = @owner.id
+      end
+
+      should "edit and delete a project command" do
+        command = AiHelperCustomCommand.create!(name: "own-project", prompt: "p", command_type: :project,
+                                                project: @project, user: @owner)
+
+        get :edit, params: { id: @project.id, custom_command_id: command.id }
+        assert_response :success
+
+        assert_difference "AiHelperCustomCommand.count", -1 do
+          delete :destroy, params: { id: @project.id, custom_command_id: command.id }
+        end
+        assert_redirected_to ai_helper_dashboard_path(@project, tab: "custom_commands")
+      end
+
+      should "update and delete a project-limited user command" do
+        command = AiHelperCustomCommand.create!(name: "own-limited", prompt: "p", command_type: :user,
+                                                user_scope: :project_limited, project: @project, user: @owner)
+
+        patch :update, params: { id: @project.id, custom_command_id: command.id,
+                                 ai_helper_custom_command: { prompt: "changed" } }
+        assert_redirected_to ai_helper_dashboard_path(@project, tab: "custom_commands")
+        assert_equal "changed", command.reload.prompt
+        assert_equal @project.id, command.project_id
+
+        assert_difference "AiHelperCustomCommand.count", -1 do
+          delete :destroy, params: { id: @project.id, custom_command_id: command.id }
+        end
+      end
+    end
+
+    # Rails casts a blank enum value to nil, which the authorization check must
+    # not turn into a server error: the request ends in a validation error.
+    context "blank command_type or user_scope" do
+      should "show a validation error on create when command_type is blank" do
+        assert_no_difference "AiHelperCustomCommand.count" do
+          post :create, params: { id: @project.id,
+                                  ai_helper_custom_command: { name: "blank-type", prompt: "P", command_type: "" } }
+        end
+        assert_response :success
+        assert_select "#errorExplanation"
+      end
+
+      should "show a validation error on create when a user command has a blank user_scope" do
+        assert_no_difference "AiHelperCustomCommand.count" do
+          post :create, params: { id: @project.id,
+                                  ai_helper_custom_command: { name: "blank-scope", prompt: "P",
+                                                              command_type: "user", user_scope: "" } }
+        end
+        assert_response :success
+        assert_select "#errorExplanation"
+      end
+
+      should "show a validation error on update when command_type is blank and keep the record" do
+        patch :update, params: { id: @project.id, custom_command_id: @project_command.id,
+                                 ai_helper_custom_command: { command_type: "" } }
+
+        assert_response :success
+        assert_select "#errorExplanation"
+        assert_equal "project", @project_command.reload.command_type
+      end
+
+      should "let the creator list, edit and delete an existing user command without a scope" do
+        @user_command.update_column(:user_scope, nil)
+
+        get :index
+        assert_response :success
+
+        get :edit, params: { id: @user_command.id }
+        assert_response :success
+
+        patch :update, params: { id: @user_command.id,
+                                 ai_helper_custom_command: { user_scope: "common" } }
+        assert_response :redirect
+        assert_equal "common", @user_command.reload.user_scope
+
+        @user_command.update_column(:user_scope, nil)
+        assert_difference "AiHelperCustomCommand.count", -1 do
+          delete :destroy, params: { id: @user_command.id }
+        end
+      end
+    end
+
+    # The form never offers these, so the request is crafted: no project, no command.
+    context "project-bound types sent without a project" do
+      should "forbid a project command and a project-limited user command" do
+        assert_no_difference "AiHelperCustomCommand.count" do
+          post :create, params: { ai_helper_custom_command: project_command_params("no-project-1") }
+          assert_response :forbidden
+
+          post :create, params: { ai_helper_custom_command: { name: "no-project-2", prompt: "P",
+                                                              command_type: "user",
+                                                              user_scope: "project_limited" } }
+          assert_response :forbidden
+        end
       end
     end
 
@@ -287,10 +450,9 @@ module AiHelper
 
     context "editing shared commands" do
       setup do
-        @holder_role = Role.create!(name: "Holder #{SecureRandom.hex(4)}",
-                                    permissions: [ :manage_ai_helper_global_custom_commands ])
-        @creator = User.generate!
-        Member.create!(principal: @creator, project: Project.find(2), roles: [ @holder_role ])
+        @creator, @holder_role = create_member_with_exact_permissions(
+          [ :manage_ai_helper_global_custom_commands ], project: Project.find(2)
+        )
         @shared = AiHelperCustomCommand.create!(name: "shared-cmd", prompt: "orig", command_type: :global,
                                                 user: @creator)
         @request.session[:user_id] = @creator.id
@@ -785,10 +947,7 @@ module AiHelper
     # Creates a non-admin member of the project whose role holds exactly the
     # given permissions (no stubbing of allowed_to?).
     def project_member(permissions, project: @project)
-      role = Role.create!(name: "Cmd role #{SecureRandom.hex(4)}", permissions: permissions)
-      user = User.generate!
-      Member.create!(principal: user, project: project, roles: [ role ])
-      user
+      create_member_with_exact_permissions(permissions, project: project).first
     end
 
     def global_command_params(name)
@@ -797,6 +956,10 @@ module AiHelper
 
     def project_command_params(name)
       { name: name, prompt: "Prompt", command_type: "project" }
+    end
+
+    def common_command_params(name)
+      { name: name, prompt: "Prompt", command_type: "user", user_scope: "common" }
     end
   end
 end

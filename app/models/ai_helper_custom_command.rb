@@ -33,6 +33,7 @@ class AiHelperCustomCommand < ApplicationRecord
   validates :description, length: { maximum: 200 }
   validates :prompt, presence: true
   validates :command_type, presence: true
+  validates :user_scope, presence: true, if: :user?
 
   # Custom validations
   validate :validate_command_type_constraints
@@ -87,7 +88,7 @@ class AiHelperCustomCommand < ApplicationRecord
   # Command types the user may choose in the form for the given project context.
   #
   # Each type is judged by {#permitted_for?} on a new command of that type, so
-  # the form offers exactly what a save would accept.
+  # the form offers exactly what {#permitted_for?} accepts on create.
   #
   # @param user [User] The current user
   # @param project [Project, nil] The project of the URL, if any
@@ -209,11 +210,34 @@ class AiHelperCustomCommand < ApplicationRecord
     end
   end
 
+  # Whether the command has the type (and, for a user command, the scope) that
+  # {#permitted_for?} needs. Rails casts a blank enum value to nil, and such a
+  # command fails validation, so it is not judged for permission.
+  #
+  # @return [Boolean] true if {#permitted_for?} can judge this command
+  def authorizable?
+    return false if command_type.blank?
+
+    !user? || user_scope.present?
+  end
+
+  # Whether the command belongs to a project: a project command, or a user
+  # command limited to a project. Such a command is handled only from its own
+  # project's URL.
+  #
+  # @return [Boolean] true if the command belongs to a project
+  def project_bound?
+    project? || (user? && project_limited?)
+  end
+
   # Whether the user may edit or delete this command.
   #
   # Administrators always may. Anyone else must be the creator and must still
   # be permitted to have a command in this state (see {#permitted_for?}), so a
-  # creator who lost the permission can no longer change or delete it.
+  # creator who lost the permission can no longer change or delete it. The
+  # creator of a command that is not {#authorizable?} (a stored user command
+  # without a scope) may always repair or delete it; the update is judged again
+  # on the new state.
   #
   # @param user [User, nil] The user to check
   # @return [Boolean] true if the user may edit or delete the command
@@ -222,7 +246,7 @@ class AiHelperCustomCommand < ApplicationRecord
     return true if user.admin?
     return false unless user_id == user.id
 
-    permitted_for?(user)
+    !authorizable? || permitted_for?(user)
   end
 
   private
@@ -230,7 +254,7 @@ class AiHelperCustomCommand < ApplicationRecord
   # @param user [User] The user to check
   # @return [Boolean] true if the command has a project and the user holds view_ai_helper in it
   def permitted_in_project?(user)
-    !project.nil? && user.allowed_to?(:view_ai_helper, project)
+    RedmineAiHelper::Util::PermissionChecker.module_enabled?(project: project, user: user)
   end
 
   def normalize_name

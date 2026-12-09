@@ -655,7 +655,7 @@ class AiHelperCustomCommandTest < ActiveSupport::TestCase
     end
 
     should "allow the creator of a global command who holds the permission" do
-      grant_global_permission(@user)
+      grant_global_permission
 
       assert create_command(:global, user: @user).editable_by?(@user)
     end
@@ -683,12 +683,12 @@ class AiHelperCustomCommandTest < ActiveSupport::TestCase
     end
 
     should "follow view_ai_helper for the creator of a project command" do
-      creator = member_with([ :view_ai_helper ], project: @project)
+      creator, role = create_member_with_exact_permissions([ :view_ai_helper ], project: @project)
       command = create_command(:project, user: creator, project: @project)
 
       assert command.editable_by?(creator)
 
-      creator.members.first.roles.first.remove_permission!(:view_ai_helper)
+      role.remove_permission!(:view_ai_helper)
       assert_not AiHelperCustomCommand.find(command.id).editable_by?(User.find(creator.id))
     end
 
@@ -840,6 +840,50 @@ class AiHelperCustomCommandTest < ActiveSupport::TestCase
     end
   end
 
+  context "blank command_type or user_scope" do
+    should "not be authorizable without a type, or a user command without a scope" do
+      assert_not build_command(nil).authorizable?
+      assert_not build_command(:user, user_scope: nil).authorizable?
+      assert build_command(:global).authorizable?
+      assert build_command(:user, user_scope: :common).authorizable?
+    end
+
+    should "require a user scope for a user command" do
+      command = build_command(:user, user_scope: nil)
+
+      assert_not command.valid?
+      assert command.errors[:user_scope].present?
+      assert build_command(:global).valid?
+    end
+
+    should "let the creator of an existing user command without a scope edit it, but not another user" do
+      command = create_command(:user, user: @user, user_scope: :common)
+      command.update_column(:user_scope, nil)
+      command = AiHelperCustomCommand.find(command.id)
+
+      assert command.editable_by?(@user)
+      assert_not command.editable_by?(@another_user)
+    end
+  end
+
+  context "#permitted_for? in a closed project" do
+    should "deny an administrator for project-bound commands" do
+      @project.enable_module!(:ai_helper)
+      @project.update_column(:status, Project::STATUS_CLOSED)
+
+      assert_not build_command(:project, project: Project.find(@project.id)).permitted_for?(User.find(1))
+    end
+  end
+
+  context "#project_bound?" do
+    should "be true for project and project-limited user commands only" do
+      assert build_command(:project, project: @project).project_bound?
+      assert build_command(:user, user_scope: :project_limited, project: @project).project_bound?
+      assert_not build_command(:user, user_scope: :common).project_bound?
+      assert_not build_command(:global).project_bound?
+    end
+  end
+
   private
 
   def create_command(type, name: "edit-test", user:, user_scope: nil, project: nil)
@@ -848,7 +892,7 @@ class AiHelperCustomCommandTest < ActiveSupport::TestCase
   end
 
   # Role 1 is the role that makes user 2 a member of project 1
-  def grant_global_permission(_user)
+  def grant_global_permission
     Role.find(1).add_permission!(:manage_ai_helper_global_custom_commands)
   end
 
@@ -860,9 +904,6 @@ class AiHelperCustomCommandTest < ActiveSupport::TestCase
   end
 
   def member_with(permissions, project:)
-    role = Role.create!(name: "Perm role #{SecureRandom.hex(4)}", permissions: permissions)
-    user = User.generate!
-    Member.create!(principal: user, project: project, roles: [ role ])
-    user
+    create_member_with_exact_permissions(permissions, project: project).first
   end
 end
