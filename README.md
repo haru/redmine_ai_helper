@@ -398,6 +398,16 @@ You can optionally configure a separate model profile for tasks that require dee
 1. Go to "Roles and permissions" in the administration menu
 2. Configure the AI Helper permissions for each role as needed
 
+Visitors who are not logged in (the anonymous user) cannot use AI Helper,
+because Redmine treats all of them as one user and they would share
+conversations. The permissions cannot be set on the Anonymous role, and they
+have no effect when granted through a role of the "Anonymous users" group.
+
+If an earlier version let anonymous visitors use AI Helper, they can no longer
+do so after the update. Running the plugin migration
+(`bundle exec rake redmine:plugins:migrate RAILS_ENV=production`) removes the
+"View AI Helper" permission from the Anonymous role.
+
 ## Project-specific Settings
 
 1. Open the settings page for each project where you want to use the plugin

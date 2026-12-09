@@ -4,6 +4,25 @@ module RedmineAiHelper
   module Util
     # Utility class for checking AI Helper module permissions on projects.
     class PermissionChecker
+      # Check whether the action is granted by a permission of the AI Helper module.
+      # The permissions are read from Redmine::AccessControl, so permissions and
+      # actions added to the module later are covered without a second list.
+      # @param action [Symbol, Hash] A permission name, or a Hash with :controller and :action
+      # @return [Boolean] true if an AI Helper permission grants the action
+      # @raise [ArgumentError] if action is neither a Symbol nor a Hash
+      def self.ai_helper_action?(action)
+        permissions = Redmine::AccessControl.permissions.select { |p| p.project_module == :ai_helper }
+        case action
+        when Symbol
+          permissions.any? { |p| p.name == action }
+        when Hash
+          path = "#{action[:controller]}/#{action[:action]}"
+          permissions.any? { |p| p.actions.include?(path) }
+        else
+          raise ArgumentError, "action must be a Symbol or a Hash, got #{action.class}"
+        end
+      end
+
       # Check if the AI Helper module is enabled and accessible for the given project and user.
       # Returns true only when:
       # - project exists and is persisted (has an id)
@@ -65,18 +84,22 @@ module RedmineAiHelper
       # ai_helper module / all_projects_scope part, so no caller omission can widen the
       # result. A caller whose relation already applies data-type visibility (e.g.
       # Issue.visible(user)) simply ANDs the same constraints twice, which is harmless.
+      # The anonymous user holds no AI Helper permission, so for them only the
+      # module-disabled part of the all-projects scope can select a project.
       # @param user [User] The user to check permissions for (default User.current)
       # @param all_projects_scope [Boolean] Whether the all-projects data-access scope
       #   setting is enabled (default AiHelperSetting.all_projects_scope?)
       # @return [String] SQL condition string safe to pass to `where`
       def self.data_access_condition(user = User.current, all_projects_scope: AiHelperSetting.all_projects_scope?)
+        # Project.allowed_to_condition does not go through User#allowed_to?, so
+        # AnonymousUserPatch does not reach it: deny the anonymous user here.
+        permitted = user.anonymous? ? "1=0" : Project.allowed_to_condition(user, :view_ai_helper)
         scoped =
           if all_projects_scope
-            condition = Project.allowed_to_condition(user, :view_ai_helper)
-            "((#{condition}) OR NOT EXISTS (SELECT 1 FROM #{EnabledModule.table_name} em" \
+            "((#{permitted}) OR NOT EXISTS (SELECT 1 FROM #{EnabledModule.table_name} em" \
               " WHERE em.project_id = #{Project.table_name}.id AND em.name = 'ai_helper'))"
           else
-            Project.allowed_to_condition(user, :view_ai_helper)
+            permitted
           end
         "(#{Project.visible_condition(user)}) AND (#{scoped})"
       end

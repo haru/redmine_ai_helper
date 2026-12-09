@@ -1,8 +1,8 @@
 ---
 title: Conversation Access Scope
 type: decision
-sources: [S067]
-updated: 2026-12-08
+sources: [S067, S072]
+updated: 2026-12-09
 ---
 
 # Conversation Access Scope
@@ -22,6 +22,24 @@ Who can reach a chat conversation from the web UI (ADR-076, S067). Part of the
   list stays own-only, also for admins (S067).
 - The scope takes the user explicitly. An implicit `User.current` could differ
   from the controller's `@user` without a test noticing (S067).
+
+## Anonymous user
+
+The owner scope cannot separate visitors who are not logged in: they are all the
+one anonymous user. So that user holds no AI Helper permission at all
+(ADR-081, S072).
+
+- `AnonymousUser#allowed_to?` is overridden to answer false for the permissions
+  and controller actions of the `ai_helper` module, through the Anonymous role
+  and through roles of the "Anonymous users" group. Logged-in users never run it
+  (S072).
+- A `nil` action goes to Redmine: `QueriesController#filter` passes the `nil`
+  `view_permission` of `UserQuery` (S072).
+- `Project.allowed_to_condition` does not call `allowed_to?`, so
+  `PermissionChecker.data_access_condition` denies the anonymous user itself
+  (S072).
+- `view_ai_helper` requires login, and a migration removes it from the Anonymous
+  role. Existing data of the anonymous user is kept (S072).
 
 ## Not affected
 

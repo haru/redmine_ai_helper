@@ -18,6 +18,7 @@ require "redmine_ai_helper/util/config_file"
 require "redmine_ai_helper/util/permission_checker"
 require "redmine_ai_helper/web_citation"
 require "redmine_ai_helper/user_patch"
+require "redmine_ai_helper/anonymous_user_patch"
 require "redmine_ai_helper/project_patch"
 require "redmine_ai_helper/projects_helper_patch"
 require "redmine_ai_helper/projects_queries_helper_patch"
@@ -70,7 +71,7 @@ Redmine::Plugin.register :redmine_ai_helper do
                     :index, :health_report_history, :health_report_show, :compare_health_reports, :comparison_pdf, :comparison_markdown,
                     :health_report_markdown, :health_report_content
                   ]
-                }
+                }, require: :loggedin
     permission :settings_ai_helper,
                {
                  ai_helper_project_settings: [ :show, :update ]

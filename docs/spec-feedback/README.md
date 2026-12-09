@@ -132,3 +132,4 @@ A concrete, checkable rule to apply when writing future specifications.
 | [SF-049](./049-plan-fixed-file-layout-without-checking-class-length.md) | Plan put new methods in a controller that was at its RuboCop size limit | convention-unknown | 091-fix-sub-issue-permission | Not yet |
 | [SF-050](./050-spec-edge-case-contradicted-contract-for-project-less-post.md) | Spec edge case contradicted the contract for a project command sent without a project | other | 092-fix-custom-command-permission | Not yet |
 | [SF-051](./051-spec-omitted-rejected-input-boundaries.md) | Spec omitted undeclared keys, upper bounds and blank input, and froze wrong tool descriptions | scope-gap | 094-fix-list-users-sql | Not yet |
+| [SF-052](./052-permission-override-contract-ignored-nil-action.md) | Permission override contract raised on the nil action Redmine passes | unconfirmed-assumption | 095-fix-anonymous-access | Not yet |
