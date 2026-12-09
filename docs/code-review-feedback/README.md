@@ -211,3 +211,8 @@ A concrete, checkable rule to apply when generating future code.
 | [CRF-125](./125-new-before-action-guard-masked-by-other-guards-in-tests.md) | Tests for the new authorize_ai_helper guard were masked by other guards | test-gap | Local AI review | Not yet |
 | [CRF-126](./126-custom-command-docs-overstated-admin-and-list-behaviour.md) | Custom command docs overstated admin access, the lists and the 404 | doc-comment | Local AI review | Not yet |
 | [CRF-127](./127-custom-command-helpers-duplicated-in-model-controller-and-tests.md) | Custom command rule and test member setup were duplicated | readability | Local AI review | Not yet |
+| [CRF-128](./128-redmine-check-reproduced-only-in-part.md) | Redmine's field checks were reproduced in part, so a comment-only user could change custom fields and the tracker workflow was read too late | permission | Local AI review | Not yet |
+| [CRF-129](./129-issue-write-docs-claimed-unreachable-branch.md) | Issue write authorization docs claimed a check could never fail alone and named the wrong cause | doc-comment | Local AI review | AGENTS.md |
+| [CRF-130](./130-issue-write-tests-missed-second-conditions.md) | Issue write authorization tests never drove the second condition of two-part guards or a renamed argument | test-gap | Local AI review | AGENTS.md |
+| [CRF-131](./131-user-refusals-raised-and-dropped-custom-field.md) | Issue write tools raised on user-caused refusals and silently dropped a custom field not enabled for the issue | error-handling | Local AI review | Not yet |
+| [CRF-132](./132-issue-write-checks-and-test-setup-duplicated.md) | Issue write checks repeated a 13-argument call and the visibility rule, and tests repeated the member setup | readability | Local AI review | AGENTS.md |

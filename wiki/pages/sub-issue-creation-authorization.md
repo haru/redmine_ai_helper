@@ -1,7 +1,7 @@
 ---
 title: Sub-issue Creation Authorization
 type: decision
-sources: [S068]
+sources: [S068, S070]
 updated: 2026-12-09
 ---
 
@@ -31,7 +31,8 @@ drafts before it stay saved (S068).
 
 The tool, including `validate_only`, rejects a disallowed tracker, and a
 `parent_issue_id` without `manage_subtasks` (S068). `update_issue` and the
-visibility of parent and related issues are not covered (S068).
+visibility of parent and related issues are covered by
+[Issue Write Tools Authorization](./issue-write-tools-authorization.md) (S068, S070).
 
 ## Gotcha
 

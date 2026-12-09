@@ -10,6 +10,7 @@ page files, not here.
 - [Multi-Agent Architecture: Agents](./pages/multi-agent-agents.md) — split from [multi-agent-architecture.md](./pages/multi-agent-architecture.md) to stay under the 600-word cap.
 
 ## decision
+- [Issue Write Tools Authorization](./pages/issue-write-tools-authorization.md) — ADR-079: visibility and per-field checks of `create_new_issue` / `update_issue`, parent and relation permissions.
 - [Sub-issue Creation Authorization](./pages/sub-issue-creation-authorization.md) — ADR-077: the permissions required to draft and create sub-issues and by `create_new_issue`; split from [issue-ai-features.md](./pages/issue-ai-features.md).
 - [All-Projects Data-Access Scope](./pages/all-projects-data-access-scope.md) — the `all_projects_scope` admin setting and the `PermissionChecker.data_accessible?`/`data_access_condition` methods that enforce the data-access decision across every data-reaching tool (originally 8 duplicated module-gated checks), with the intentional module-enabled/disabled asymmetry.
 - [Office Attachments Sent as Markdown Preview](./pages/office-attachments-markdown-preview.md) — ADR-062: Office files sent via Redmine's `markdownized_preview_content` as `<name>.md`, result/notice handling, UTF-8 trimming, vector-indexing rescue narrowing, rejected alternatives.
