@@ -398,9 +398,7 @@ class ProjectToolsTest < ActiveSupport::TestCase
   end
 
   def test_list_project_activities_description_mentions_optional_project_id_and_user_id
-    schema = RedmineAiHelper::Tools::ProjectTools.function_schemas.to_openai_format.find do |f|
-      f[:function][:name].end_with?("__list_project_activities")
-    end
+    schema = list_project_activities_schema
 
     assert_match(/omit/i, schema[:function][:description])
     assert_match(/user_id/i, schema[:function][:description])
@@ -408,17 +406,14 @@ class ProjectToolsTest < ActiveSupport::TestCase
   end
 
   def test_list_project_activities_description_states_event_url_is_a_relative_path
-    schema = RedmineAiHelper::Tools::ProjectTools.function_schemas.to_openai_format.find do |f|
-      f[:function][:name].end_with?("__list_project_activities")
-    end
+    schema = list_project_activities_schema
 
-    assert_includes schema[:function][:description], "relative to the Redmine root"
+    assert_includes schema[:function][:description], "on this Redmine host, including any sub-URI prefix"
+    assert_not_includes schema[:function][:description], "relative to the Redmine root"
   end
 
   def test_list_project_activities_limit_description_states_the_actual_default
-    schema = RedmineAiHelper::Tools::ProjectTools.function_schemas.to_openai_format.find do |f|
-      f[:function][:name].end_with?("__list_project_activities")
-    end
+    schema = list_project_activities_schema
     limit_description = schema[:function][:parameters][:properties][:limit][:description]
 
     assert_match(/100/, limit_description)
@@ -1521,8 +1516,17 @@ class ProjectToolsTest < ActiveSupport::TestCase
     assert metrics[:repository_metrics][:repository_available]
     assert metrics[:repository_metrics][:total_commits]
   end
+
+  private
+
+  def list_project_activities_schema
+    RedmineAiHelper::Tools::ProjectTools.function_schemas.to_openai_format.find do |f|
+      f[:function][:name].end_with?("__list_project_activities")
+    end
+  end
 end
 
+# Needs the fixtures of every activity provider, so it is kept apart from ProjectToolsTest.
 class ProjectToolsActivityUrlTest < ActiveSupport::TestCase
   fixtures :projects, :projects_trackers, :trackers, :users, :email_addresses, :roles, :members, :member_roles,
            :enabled_modules, :issues, :issue_statuses, :enumerations, :issue_categories, :journals, :journal_details,
@@ -1530,10 +1534,10 @@ class ProjectToolsActivityUrlTest < ActiveSupport::TestCase
            :wiki_contents, :wiki_content_versions, :boards, :messages, :time_entries
 
   # Stand-in for an activity event registered by another plugin.
-  FakeEvent = Struct.new(:id, :event_url)
+  FakeEvent = Struct.new(:id, :event_type, :event_url)
 
   def setup
-    EnabledModule.create!(project_id: 1, name: "ai_helper")
+    enable_ai_helper_module
     User.current = User.find(1)
     @provider = RedmineAiHelper::Tools::ProjectTools.new
   end
@@ -1580,6 +1584,23 @@ class ProjectToolsActivityUrlTest < ActiveSupport::TestCase
       assert_event_url "/projects/ecookbook/time_entries", "time-entry", entry.id
     end
 
+    should "be the issue page path for a journal that closes the issue" do
+      detail = JournalDetail.new(property: "attr", prop_key: "status_id", old_value: "1", value: "5")
+      journal = Journal.create!(journalized: Issue.find(1), user: User.find(1), details: [ detail ])
+
+      assert_event_url "/issues/1#change-#{journal.id}", "issue-closed", journal.id
+    end
+
+    should "include the sub-URI prefix" do
+      config = Rails.application.routes.instance_variable_get(:@config)
+      original = config.relative_url_root
+      config.relative_url_root = "/sub"
+
+      assert_event_url "/sub/issues/1", "issue", 1
+    ensure
+      config.relative_url_root = original if config
+    end
+
     should "be a String for every activity" do
       list = activities
 
@@ -1605,22 +1626,32 @@ class ProjectToolsActivityUrlTest < ActiveSupport::TestCase
 
   context "activity_event_path" do
     should "return a String event_url as is" do
-      assert_equal "/custom/path", @provider.activity_event_path(FakeEvent.new(7, "/custom/path"))
+      assert_equal "/custom/path", @provider.activity_event_path(FakeEvent.new(7, "custom", "/custom/path"))
     end
 
     [ nil, 123 ].each do |value|
       should "raise ArgumentError for #{value.inspect}" do
-        error = assert_raises(ArgumentError) { @provider.activity_event_path(FakeEvent.new(7, value)) }
+        event = FakeEvent.new(7, "custom-type", value)
+        error = assert_raises(ArgumentError) { @provider.activity_event_path(event) }
 
-        assert_includes error.message, "7"
+        assert_includes error.message, "FakeEvent 7"
+        assert_includes error.message, "custom-type"
         assert_includes error.message, value.class.name
       end
     end
 
-    should "raise when no route matches the Hash" do
-      event = FakeEvent.new(7, { controller: "nonexistent", action: "x" })
+    should "raise without record columns when no route matches the Hash" do
+      issue = Issue.find(1)
+      event = FakeEvent.new(7, "custom-type", { controller: "nonexistent", action: "x", issue: issue })
 
-      assert_raises(ActionController::UrlGenerationError) { @provider.activity_event_path(event) }
+      error = assert_raises(ActionController::UrlGenerationError) { @provider.activity_event_path(event) }
+
+      assert_predicate issue.description, :present?
+      assert_includes error.message, "FakeEvent 7"
+      assert_includes error.message, "custom-type"
+      assert_includes error.message, "[:action, :controller, :issue]"
+      assert_not_includes error.full_message, issue.description
+      assert_nil error.cause
     end
   end
 end

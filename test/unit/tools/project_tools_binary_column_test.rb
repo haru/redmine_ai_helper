@@ -16,7 +16,7 @@ class ProjectToolsBinaryColumnTest < ActiveSupport::TestCase
     ActiveRecord::Base.connection.add_column(:issues, :z_timestamp, :binary)
     Issue.reset_column_information
     Issue.where(id: 1).update_all(z_timestamp: INVALID_UTF8)
-    @enabled_module = EnabledModule.create!(project_id: 1, name: "ai_helper")
+    @enabled_module = enable_ai_helper_module
     User.current = User.find(1)
   end
 
@@ -33,19 +33,14 @@ class ProjectToolsBinaryColumnTest < ActiveSupport::TestCase
       errors << e
     end
     raise errors.first if errors.size == 1
-    raise errors.map { |e| "#{e.class}: #{e.message}" }.join("\n") if errors.any?
+    # full_message keeps the class and backtrace of every error.
+    raise errors.map { |e| e.full_message(highlight: false) }.join("\n") if errors.any?
   end
 
   should "list activities although an issue holds invalid UTF-8 in a binary column" do
     assert_equal INVALID_UTF8.bytes, Issue.find(1).z_timestamp.bytes
 
-    klass = RedmineAiHelper::Tools::ProjectTools.tool_classes.find { |c| c.new.name.end_with?("list_project_activities") }
-    result = RedmineAiHelper::Mcp::ToolAdapter.call_ruby_tool(
-      klass, { project_id: 1, event_types: [ "time_entries" ], start_date: "2007-01-01", end_date: "2008-01-01" }
-    )
-
-    assert_equal false, result[:isError], result[:content][0][:text]
-    activities = JSON.parse(result[:content][0][:text])["value"]["activities"]
+    activities = list_project_activities_via_mcp
 
     assert(activities.any? { |a| a["id"] == 1 && a["event_type"] == "time-entry" })
   end

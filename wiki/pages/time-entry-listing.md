@@ -48,4 +48,4 @@ the user (S066). See [All-Projects Data-Access Scope](./all-projects-data-access
 - Only identifiers and names of linked records are returned, never whole records, and this tool never
   reads a column that Redmine does not define (S066). `list_project_activities` used to return whole
   records in `event_url` and failed on JSON conversion when such a column held invalid UTF-8 (issue
-  #586); it now returns a relative path string (S073, ADR-082).
+  #586); it now returns a path string on the Redmine host (S073, ADR-082).

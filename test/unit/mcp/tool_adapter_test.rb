@@ -143,9 +143,18 @@ class MCPToolAdapterTest < ActiveSupport::TestCase
     end
   end
 
+  # Replaces the url option of TimeEntry events, as a plugin could, for the block.
+  def with_time_entry_event_url(url)
+    options = TimeEntry.event_options
+    TimeEntry.event_options = options.merge(url: url)
+    yield
+  ensure
+    TimeEntry.event_options = options
+  end
+
   context "list_project_activities through the MCP entry point" do
     setup do
-      EnabledModule.create!(project_id: 1, name: "ai_helper")
+      enable_ai_helper_module
       User.current = User.find(1)
     end
 
@@ -154,15 +163,32 @@ class MCPToolAdapterTest < ActiveSupport::TestCase
     end
 
     should "return the time entry event_url as a path" do
-      klass = RedmineAiHelper::Tools::ProjectTools.tool_classes.find { |c| c.new.name.end_with?("list_project_activities") }
-      result = RedmineAiHelper::Mcp::ToolAdapter.call_ruby_tool(
-        klass, { project_id: 1, event_types: [ "time_entries" ], start_date: "2007-01-01", end_date: "2008-01-01" }
-      )
+      activity = list_project_activities_via_mcp.find { |a| a["id"] == 1 }
 
-      assert_equal false, result[:isError], result[:content][0][:text]
-      list = JSON.parse(result[:content][0][:text])["value"]["activities"]
+      assert_not_nil activity, "time entry 1 is not listed"
+      assert_equal "/projects/ecookbook/time_entries?issue_id=1", activity["event_url"]
+    end
 
-      assert_equal "/projects/ecookbook/time_entries?issue_id=1", list.find { |a| a["id"] == 1 }["event_url"]
+    should "report an unusable event_url as a failed tool call" do
+      with_time_entry_event_url(123) do
+        result = call_list_project_activities_via_mcp
+
+        assert_equal true, result[:isError]
+        assert_includes result[:content][0][:text], "Unsupported event_url of TimeEntry"
+      end
+    end
+
+    should "not expose record columns when no route matches an event_url" do
+      description = Issue.find(1).description
+      assert_predicate description, :present?
+
+      with_time_entry_event_url(Proc.new { |o| { controller: "nonexistent", action: "x", issue: o.issue || Issue.find(1) } }) do
+        result = call_list_project_activities_via_mcp
+
+        assert_equal true, result[:isError]
+        assert_includes result[:content][0][:text], "No route for event_url of TimeEntry"
+        assert_not_includes result[:content][0][:text], description
+      end
     end
   end
 end
