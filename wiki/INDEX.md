@@ -48,6 +48,7 @@ page files, not here.
 - [Health Report Charts Gotchas](./pages/health-report-charts-gotchas.md) — split from [health-report-charts.md](./pages/health-report-charts.md) to stay under the 600-word cap.
 - [Chat Popup Design Decisions](./pages/chat-popup-design-decisions.md) — ADR-064: why the sidebar element is moved not cloned, the storage split, z-index, Pointer Events, and every rejected alternative.
 - [Redmine 6 Fallbacks for Open Color Variables](./pages/redmine-6-open-color-fallbacks.md) — ADR-072: why the popup/Apply button went transparent on Redmine 6, the mandatory `var(--oc-*, fallback)` rule, and its test.
+- [Activity event_url as a Path](./pages/activity-event-url-path.md) — ADR-082: why `list_project_activities` returns `event_url` as a path string, the routing-error message and `acts_as_event` gotchas, how to test an undefined binary column, rejected alternatives.
 
 ## component
 - [Chat Channel Gateway Architecture](./pages/chat-channel-gateway-architecture.md) — core + adapters structure, capability declaration, and gateway operational model.
