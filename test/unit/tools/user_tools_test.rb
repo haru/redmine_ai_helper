@@ -29,6 +29,10 @@ class UserToolsTest < ActiveSupport::TestCase
       end
 
       should "sort by last_login_on descending by default" do
+        # Databases differ on where NULLs go in a descending sort (PostgreSQL
+        # puts them first), so give every user a login time older than the
+        # three below.
+        @users.update_all(last_login_on: 1.year.ago)
         first, second, third = @users.order(:id).first(3)
         # Neither ascending nor descending id order gives the expected result.
         second.update_column(:last_login_on, 3.days.from_now)
