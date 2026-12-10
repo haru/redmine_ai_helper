@@ -224,3 +224,6 @@ A concrete, checkable rule to apply when generating future code.
 | [CRF-138](./138-nil-delegation-test-passed-without-super.md) | Tests of the nil action passed even if the override answered by itself | test-gap | Local AI review | Not yet |
 | [CRF-139](./139-permission-list-built-on-every-check.md) | Permission check built a filtered permission list on every call | performance | Local AI review | Not yet |
 | [CRF-140](./140-permission-list-constant-copied-across-tests.md) | The AI Helper permission list was written out in three test files | readability | Local AI review | AGENTS.md |
+| [CRF-141](./141-unroutable-hash-error-message-carried-records.md) | A routing error message carried the records the change was meant to keep out | security | Local AI review | Not yet |
+| [CRF-142](./142-event-url-comments-and-adr-misstated-behaviour.md) | Comment, description and ADR misstated how event_url and the returned path behave | doc-comment | Local AI review | Not yet |
+| [CRF-143](./143-activity-url-tests-missed-failure-entry-point-and-were-duplicated.md) | Activity URL tests missed the failure path through MCP and duplicated the MCP call | test-gap | Local AI review | Not yet |

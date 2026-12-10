@@ -228,6 +228,35 @@ ActiveSupport.on_load(:active_support_test_case) do
   include PdfTableAssertions
 end
 
+# Calls list_project_activities through the MCP entry point.
+module ProjectActivitiesMcpTestHelper
+  # Enables the ai_helper module on a project.
+  # @param project_id [Integer] the project
+  # @return [EnabledModule] the created module record
+  def enable_ai_helper_module(project_id = 1)
+    EnabledModule.create!(project_id: project_id, name: "ai_helper")
+  end
+
+  # Lists the time entry activities of project 1 for 2007 through the MCP adapter.
+  # @return [Hash] the raw MCP tool result
+  def call_list_project_activities_via_mcp
+    klass = RedmineAiHelper::Tools::ProjectTools.tool_classes.find { |c| c.name.end_with?("::ListProjectActivities") }
+    RedmineAiHelper::Mcp::ToolAdapter.call_ruby_tool(
+      klass, { project_id: 1, event_types: [ "time_entries" ], start_date: "2007-01-01", end_date: "2008-01-01" }
+    )
+  end
+
+  # Like {#call_list_project_activities_via_mcp}, but asserts success and parses the result.
+  # @return [Array<Hash>] the activities of the JSON payload
+  def list_project_activities_via_mcp
+    result = call_list_project_activities_via_mcp
+
+    assert_equal false, result[:isError], result[:content][0][:text]
+    JSON.parse(result[:content][0][:text])["value"]["activities"]
+  end
+end
+ActiveSupport.on_load(:active_support_test_case) { include ProjectActivitiesMcpTestHelper }
+
 require File.expand_path(File.dirname(__FILE__) + "/model_factory")
 
 # Load model_factory.rb from the same folder as this file

@@ -141,7 +141,7 @@ module RedmineAiHelper
         json
       end
 
-      define_function :list_project_activities, description: "List all activities of the project. It returns the activity ID, event_datetime, event_type, event_title, event_description, event_url, user_id (the ID of the user who performed the activity, or null if unknown), project ({id, name}), and hours (numeric, only for time_entries activities). Use event_types to filter by event type (e.g. [\"issues\", \"time_entries\"]); multiple types are combined with OR. Omit project_id to list activities across all projects whose data is accessible via AI Helper to the current user (when the all_projects_scope setting is off, this means projects with the AI Helper module enabled)." do
+      define_function :list_project_activities, description: "List all activities of the project. It returns the activity ID, event_datetime, event_type, event_title, event_description, event_url (the path of the activity's page on this Redmine host, including any sub-URI prefix, e.g. \"/issues/1#change-2\"), user_id (the ID of the user who performed the activity, or null if unknown), project ({id, name}), and hours (numeric, only for time_entries activities). Use event_types to filter by event type (e.g. [\"issues\", \"time_entries\"]); multiple types are combined with OR. Omit project_id to list activities across all projects whose data is accessible via AI Helper to the current user (when the all_projects_scope setting is off, this means projects with the AI Helper module enabled)." do
         property :project_id, type: "integer", description: "The project ID of the activities to return. Omit this to list activities across all projects whose data is accessible via AI Helper to the current user.", required: false
         property :author_id, type: "integer", description: "The user ID of the author of the activity. If not specified, it will return all activities.", required: false
         property :limit, type: "integer", description: "The maximum number of activities to return. Defaults to 100 when not specified.", required: false
@@ -167,7 +167,8 @@ module RedmineAiHelper
       # @return [RedmineAiHelper::ToolResponse] A ToolResponse whose value contains :activities, an array of hashes
       #   each with id, event_datetime, event_type, event_title, event_description, event_url, user_id (the ID
       #   of the user who performed the activity, or nil if it cannot be determined), project ({id, name}),
-      #   and hours (numeric, only for time_entries activities).
+      #   and hours (numeric, only for time_entries activities). event_url is a String: the path of the
+      #   activity's page on this Redmine host, including any sub-URI prefix.
       def list_project_activities(project_id: nil, author_id: nil, limit: nil, start_date: nil, end_date: nil, event_types: nil)
         if project_id
           project = Project.find_by(id: project_id)
@@ -210,7 +211,7 @@ module RedmineAiHelper
             event_type: event.event_type,
             event_title: event.event_title,
             event_description: event.event_description,
-            event_url: event.event_url,
+            event_url: activity_event_path(event),
             user_id: event.event_author.is_a?(User) ? event.event_author.id : nil,
             project: format_named_record(projects_by_id[event_project_id(event)]),
             hours: event.is_a?(TimeEntry) ? event.hours : nil
@@ -226,6 +227,25 @@ module RedmineAiHelper
       # @return [Integer, nil] The project ID, or nil if it cannot be determined.
       def event_project_id(event)
         event.respond_to?(:project_id) ? event.project_id : event.project&.id
+      end
+
+      # Path of an activity event's page on this Redmine host, including any sub-URI
+      # prefix. Redmine's routing hash can hold whole records, so it is never put into a
+      # tool result or an error message as is.
+      # @param event [Object] An activity event returned by Redmine::Activity::Fetcher.
+      # @return [String] The path of the activity's page.
+      # @raise [ArgumentError] If the event_url is neither a Hash nor a String.
+      # @raise [ActionController::UrlGenerationError] If no route matches the Hash.
+      def activity_event_path(event)
+        # Called without arguments, as Redmine's activity page does; only_path is added
+        # below only for a Hash.
+        value = event.event_url
+        case value
+        when Hash then activity_route_path(event, value)
+        when String then value
+        else
+          raise ArgumentError, "Unsupported event_url of #{describe_event(event)}: #{value.class}"
+        end
       end
 
       define_function :get_metrics, description: "REQUIRED FIRST STEP: Get comprehensive project health metrics for a specific project. You MUST call this function BEFORE generating any project health report. Returns essential raw data including issue statistics, timing metrics, workload distribution, quality metrics, progress metrics, and team metrics that are absolutely necessary for accurate health analysis." do
@@ -336,6 +356,27 @@ module RedmineAiHelper
       end
 
       private
+
+      # Path for the routing Hash of an activity event.
+      # @param event [Object] The activity event the Hash belongs to.
+      # @param route [Hash] The routing Hash returned by its event_url.
+      # @return [String] The path of the route.
+      # @raise [ActionController::UrlGenerationError] If no route matches the Hash.
+      def activity_route_path(event, route)
+        url_for(route.merge(only_path: true))
+      rescue ActionController::UrlGenerationError
+        # Rails' message inspects the whole Hash, records included. Replace it, and drop
+        # the cause so that the original message does not reach logs through it.
+        raise ActionController::UrlGenerationError,
+              "No route for event_url of #{describe_event(event)}; keys: #{route.keys.sort_by(&:to_s)}", cause: nil
+      end
+
+      # Identifies an activity event in an error message without its record columns.
+      # @param event [Object] An activity event.
+      # @return [String] Its class, ID and event type.
+      def describe_event(event)
+        "#{event.class.name} #{event.id} (event_type: #{event.event_type})"
+      end
 
       # Build the capable_project_props hash for a new or existing project.
       # @param project [Project] The (possibly unsaved) project.

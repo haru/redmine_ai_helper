@@ -133,3 +133,5 @@ A concrete, checkable rule to apply when writing future specifications.
 | [SF-050](./050-spec-edge-case-contradicted-contract-for-project-less-post.md) | Spec edge case contradicted the contract for a project command sent without a project | other | 092-fix-custom-command-permission | Not yet |
 | [SF-051](./051-spec-omitted-rejected-input-boundaries.md) | Spec omitted undeclared keys, upper bounds and blank input, and froze wrong tool descriptions | scope-gap | 094-fix-list-users-sql | Not yet |
 | [SF-052](./052-permission-override-contract-ignored-nil-action.md) | Permission override contract raised on the nil action Redmine passes | unconfirmed-assumption | 095-fix-anonymous-access | Not yet |
+| [SF-053](./053-let-routing-error-through-without-reading-its-message.md) | Let the routing error through without reading what its message contains | unconfirmed-assumption | 097-fix-activity-event-url | Not yet |
+| [SF-054](./054-event-url-reason-and-path-wording-contradicted-research.md) | Gave a reason that also applied to the chosen call, and a path wording that contradicted the measurement | unconfirmed-assumption | 097-fix-activity-event-url | Not yet |

@@ -1,8 +1,8 @@
 ---
 title: Tool System
 type: component
-sources: [S008, S016, S026, S032, S033, S034, S036, S041, S042, S066]
-updated: 2026-12-01
+sources: [S008, S016, S026, S032, S033, S034, S036, S041, S042, S066, S073]
+updated: 2026-12-10
 ---
 
 # Tool System
@@ -72,3 +72,4 @@ Permission checks and read-only filtering are on a separate page. See [Tool Syst
 - [Project Management Tools](./project-management-tools.md)
 - [All-Projects Data-Access Scope](./all-projects-data-access-scope.md)
 - [Time Entry Listing](./time-entry-listing.md)
+- [Activity event_url as a Path](./activity-event-url-path.md) — returning links as path strings (S073)
