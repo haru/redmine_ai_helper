@@ -78,3 +78,5 @@ Sources are immutable inputs — the wiki never edits them.
 | S071 | specs/094-fix-list-users-sql (spec.md + research.md) + docs/adr/080-user-tools-argument-allowlist-and-visibility.md | feature-artifact | 2026-12-09 | 2026-12-09 | tool-system-security.md |
 | S072 | specs/095-fix-anonymous-access (spec.md + research.md) + docs/adr/081-deny-ai-helper-permissions-to-anonymous-user.md | feature-artifact | 2026-12-09 | 2026-12-09 | conversation-access-scope.md, anonymous-user-access.md |
 | S073 | specs/097-fix-activity-event-url (spec.md + research.md) + docs/adr/082-activity-event-url-relative-path.md | feature-artifact | 2026-12-10 | 2026-12-10 | time-entry-listing.md, activity-event-url-path.md, tool-system.md |
+| S074 | https://github.com/haru/redmine_ai_helper/pull/595 | url | 2026-12-10 | 2026-12-10 | row-order-dependent-tests.md, plugin-overview.md |
+| S075 | https://github.com/haru/redmine_ai_helper/issues/597 | url | 2026-12-10 | 2026-12-10 | row-order-dependent-tests.md, issue-ai-features.md |

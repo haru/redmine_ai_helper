@@ -1,8 +1,8 @@
 ---
 title: Issue AI Features
 type: component
-sources: [S014, S017, S021, S035, S061, S064, S068]
-updated: 2026-12-08
+sources: [S014, S017, S021, S035, S061, S064, S068, S075]
+updated: 2026-12-10
 ---
 
 # Issue AI Features
@@ -34,6 +34,10 @@ and groups work — see
 for the role resolution and gating rule, and
 [Issue Summary Instructions: Prompt Template & Settings](./issue-summary-instructions-prompt-template.md)
 for the zero-prompt-diff mechanism (S035).
+
+The issue data lists journals in no guaranteed order (issue #597, open as of
+2026-12-10) (S075); see
+[Finding Row-Order Dependent Tests](./row-order-dependent-tests.md).
 
 ## Reply drafts
 
