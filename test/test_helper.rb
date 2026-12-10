@@ -65,6 +65,68 @@ module ProviderTestAssertions
 end
 ActiveSupport.on_load(:active_support_test_case) { include ProviderTestAssertions }
 
+# Assertions for tools that return a user-caused failure as { error: message }.
+module ToolResultAssertions
+  # Runs the block and asserts that the tool returned an error result instead of raising.
+  # @yield the tool call
+  # @return [String] the error message
+  def assert_tool_error
+    result = yield
+    assert_kind_of Hash, result
+    assert_kind_of String, result[:error], "expected an error result, got #{result.inspect}"
+    result[:error]
+  end
+end
+ActiveSupport.on_load(:active_support_test_case) { include ToolResultAssertions }
+
+# Every permission of the ai_helper module. Written out by hand rather than read
+# from Redmine::AccessControl, so tests do not mirror the implementation.
+AI_HELPER_PERMISSIONS = %i[
+  view_ai_helper settings_ai_helper delete_ai_helper_health_reports
+  edit_ai_helper_health_reports manage_ai_helper_global_custom_commands
+].freeze
+
+# Creates non-admin project members for the permission tests.
+module ProjectMemberTestHelper
+  # Creates a user who is a member of the project through a new role that has
+  # the base AI Helper permissions plus the given ones.
+  # @param permissions [Array<Symbol>] permissions added to the base ones
+  # @param project [Project] the project the user joins
+  # @param add_issue_tracker_ids [Array<Integer>, nil] limits add_issues to these
+  #   trackers; nil leaves it unrestricted
+  # @param issues_visibility [String, nil] the role's issues visibility ("all", "default",
+  #   "own"); nil keeps Role's default
+  # @param users_visibility [String, nil] the role's users visibility ("all",
+  #   "members_of_visible_projects"); nil keeps Role's default
+  # @param user [User, nil] the user to add; a new user when omitted
+  # @return [Array(User, Role)] the new member and the role
+  def create_project_member(permissions, project: Project.find(1), add_issue_tracker_ids: nil, issues_visibility: nil, users_visibility: nil, user: nil)
+    role = Role.new(name: "Test role #{SecureRandom.hex(4)}", permissions: %i[view_ai_helper view_issues] + permissions)
+    role.set_permission_trackers(:add_issues, add_issue_tracker_ids) if add_issue_tracker_ids
+    role.issues_visibility = issues_visibility if issues_visibility
+    role.users_visibility = users_visibility if users_visibility
+    role.save!
+    user ||= User.generate!
+    Member.create!(principal: user, project: project, roles: [ role ])
+    [ user, role ]
+  end
+
+  # Makes a user a member of the project through a new role that holds exactly
+  # the given permissions, with no stubbing of allowed_to?. Unlike
+  # {#create_project_member} it adds no base permissions, so a test can show that
+  # a check fails when one is missing.
+  # @param permissions [Array<Symbol>] the permissions of the new role
+  # @param project [Project] the project the user joins
+  # @param user [User] the user to add; a new user by default
+  # @return [Array(User, Role)] the member and the role
+  def create_member_with_exact_permissions(permissions, project:, user: User.generate!)
+    role = Role.create!(name: "Exact role #{SecureRandom.hex(4)}", permissions: permissions)
+    Member.create!(principal: user, project: project, roles: [ role ])
+    [ user, role ]
+  end
+end
+ActiveSupport.on_load(:active_support_test_case) { include ProjectMemberTestHelper }
+
 # Readers and assertions for the text layer of an rbpdf PDF, shared by the
 # health report PDF export tests. rbpdf writes every drawn text run into a
 # content stream as a "BT x y Td ... [(text)] TJ" operation, so the runs give

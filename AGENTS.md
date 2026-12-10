@@ -149,6 +149,10 @@ Agents expose tools by overriding `available_tool_providers` to return an array 
 - A test helper that parses source (CSS, templates, config) throws on constructs it does not model, with a test for that throw. Every negative assertion covers the equivalent spellings of what it forbids and asserts that the searched region was found (CRF-024, CRF-033)
 - For every new guard or branch, run its test once with the guard removed and confirm it fails. When the expected outcome can also come from another layer (framework page breaks, `authorize`), arrange the input so only the guard can produce it (CRF-051)
 - A test that checks an element was moved asserts, before running the code, that the element is not already at the target, and places it where the production hook or ERB renders it. A fixture renders an element only for the page types where the ERB renders it (read the `if` around it) and nests it exactly as the ERB does, wrappers included (CRF-042, CRF-077)
+- A new permission guard gets a success test that runs as a non-admin holding exactly the required permissions; an administrator passes every `allowed_to?` check, so an admin-only success test cannot catch a wrong permission name or project (CRF-120)
+- A guard that joins conditions with `&&` gets one test per condition in which only that condition is false; a mapping table that renames keys gets a test for every renamed entry (CRF-130)
+- Before writing role/member setup in a test, grep `test/test_helper.rb` and extend the shared helper with a keyword instead of adding lines after it (CRF-122, CRF-127, CRF-132)
+- Before declaring a constant or list in a test, grep the test directory for it; when a second file needs it, define it in `test/test_helper.rb` (CRF-140)
 - Framework: `shoulda` (context/should blocks) + `mocha` (mocking external servers only)
 - Test fixtures: `test/model_factory.rb` (FactoryBot)
 - Test structure: `test/unit/` (models, agents, tools), `test/unit/lib/` (lib classes), `test/functional/` (controllers), `test/integration/` (API)
@@ -198,6 +202,7 @@ Agents expose tools by overriding `available_tool_providers` to return an array 
 - Format: use template in `docs/adr/README.md`
 - Before documenting what a shared code path sends or records, check its behaviour for every provider/protocol that reaches it (read the library source), state guarantees with their actual scope, and when a fix changes behaviour, update docs/, wiki/, README and same-branch ADRs in the same change (CRF-005, CRF-007, CRF-011)
 - When an ADR or comment summarises a research.md decision, take the cause, numbers and alternatives from the cited R-NNN section in the same step; every alternative listed must appear in research with the same reason (CRF-023, CRF-032)
+- Before a doc or comment says a condition is redundant, unreachable or defence in depth, remove it and run the tests, and name the Redmine methods that make it so (CRF-129)
 
 ## Review Feedback Logs
 - When the user asks you to correct a specification (`specs/` artifacts such as spec.md, plan.md, tasks.md, or design docs), record the feedback with the `record-spec-feedback` skill after applying the fix.

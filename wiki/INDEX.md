@@ -10,6 +10,8 @@ page files, not here.
 - [Multi-Agent Architecture: Agents](./pages/multi-agent-agents.md) — split from [multi-agent-architecture.md](./pages/multi-agent-architecture.md) to stay under the 600-word cap.
 
 ## decision
+- [Issue Write Tools Authorization](./pages/issue-write-tools-authorization.md) — ADR-079: visibility and per-field checks of `create_new_issue` / `update_issue`, parent and relation permissions.
+- [Sub-issue Creation Authorization](./pages/sub-issue-creation-authorization.md) — ADR-077: the permissions required to draft and create sub-issues and by `create_new_issue`; split from [issue-ai-features.md](./pages/issue-ai-features.md).
 - [All-Projects Data-Access Scope](./pages/all-projects-data-access-scope.md) — the `all_projects_scope` admin setting and the `PermissionChecker.data_accessible?`/`data_access_condition` methods that enforce the data-access decision across every data-reaching tool (originally 8 duplicated module-gated checks), with the intentional module-enabled/disabled asymmetry.
 - [Office Attachments Sent as Markdown Preview](./pages/office-attachments-markdown-preview.md) — ADR-062: Office files sent via Redmine's `markdownized_preview_content` as `<name>.md`, result/notice handling, UTF-8 trimming, vector-indexing rescue narrowing, rejected alternatives.
 - [All-Projects Scope: Effects & Alternatives](./pages/all-projects-scope-effects.md) — the vector-registration scope change, what stays module-gated (UI, gateway entry, read-only mode), and rejected alternatives.
@@ -20,6 +22,8 @@ page files, not here.
 - [Inbound Chat Webhook Ingest](./pages/inbound-chat-webhook-ingest.md) — why webhook events land on a Rails endpoint in Redmine, hand off through a DB table, and are polled by `InboundAdapter#start` so the gateway core stays unchanged.
 - [Inbound Webhook Polling Loop](./pages/inbound-chat-webhook-polling-loop.md) — split from [inbound-chat-webhook-ingest.md](./pages/inbound-chat-webhook-ingest.md) to stay under the 600-word cap.
 - [Public URL Scope for Chat Adapters](./pages/public-url-scope.md) — ADR-017's amendment to ADR-006: "no public URL required" is an outbound-adapter property, not a whole-plugin invariant.
+- [Conversation Access Scope](./pages/conversation-access-scope.md) — ADR-076: only the owner and administrators reach a chat conversation by ID, others get the same 404 as a missing one; gotchas and rejected alternatives.
+- [Anonymous User Access](./pages/anonymous-user-access.md) — ADR-081: why the anonymous user holds no AI Helper permission, where that is enforced, gotchas and rejected alternatives.
 - [Completion Request Timeout Policy](./pages/completion-request-timeout-policy.md) — ADR-018: why completion LLM calls override RubyLLM's 300 s / 3-retry defaults per context, the injection path, how timeouts are detected (`ConnectionError#timeout?`), and the alternatives rejected.
 - [Completion Suppression Scope](./pages/completion-suppression-scope.md) — ADR-019 and ADR-021: why no-change suppression lasts only while a suggestion is displayed, why `clearSuggestion` owns the teardown, and why accept must not write a snapshot.
 - [Testing Classic Scripts via Dynamic Import](./pages/classic-script-testing-strategy.md) — why tests load target files as side-effect-only dynamic imports, the 4 files needing a new `window.X` line, and the `ai_helper.js` `var`→`window.ai_helper` fix.
@@ -87,6 +91,7 @@ page files, not here.
 - [Log File Reader](./pages/log-file-reader.md) — `LogFileReader`: backward chunked tail and search, the 500 MB scan cap, literal matching, and when line numbers count from the start vs. only from the end.
 - [Version Write Tools](./pages/version-write-tools.md) — feature 068: `create_version`/`update_version`/`delete_version`, `capable_version_props`, permissions on the version's own project, delete rules, update semantics.
 - [Project Management Tools](./pages/project-management-tools.md) — feature 084: project/module/tracker/member/category tools, where they reject instead of dropping, `ai_helper` on creation, extended `project_members`.
+- [Time Entry Listing](./pages/time-entry-listing.md) — feature 090: `list_time_entries` selection rules, result limit and totals, and closed projects (ADR-075).
 
 ## reference
 - [Chat History APIs](./pages/chat-history-apis.md) — Slack/Discord message-retrieval APIs, scopes, display-name resolution, exclusion rules.

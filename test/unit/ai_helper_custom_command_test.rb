@@ -646,90 +646,264 @@ class AiHelperCustomCommandTest < ActiveSupport::TestCase
   end
 
   context "#editable_by?" do
-    should "allow creator to edit" do
-      command = AiHelperCustomCommand.create!(
-        name: "test",
-        prompt: "Test prompt",
-        command_type: :global,
-        user: @user
-      )
-
-      assert command.editable_by?(@user)
+    setup do
+      @project.enable_module!(:ai_helper)
     end
 
-    should "not allow other users to edit" do
-      command = AiHelperCustomCommand.create!(
-        name: "test",
-        prompt: "Test prompt",
-        command_type: :global,
-        user: @user
-      )
+    should "deny a nil user" do
+      assert_not create_command(:global, user: @user).editable_by?(nil)
+    end
 
+    should "allow the creator of a global command who holds the permission" do
+      grant_global_permission
+
+      assert create_command(:global, user: @user).editable_by?(@user)
+    end
+
+    should "deny the creator of a global command who does not hold the permission" do
+      command = create_command(:global, user: @user)
+
+      assert_not command.editable_by?(@user)
+    end
+
+    should "deny a non-creator who holds the creation permission" do
+      holder = member_with([ :manage_ai_helper_global_custom_commands, :view_ai_helper ], project: @project)
+      command = create_command(:global, user: @user)
+
+      assert_not command.editable_by?(holder)
+      assert_not create_command(:project, name: "p-cmd", user: @user, project: @project).editable_by?(holder)
+    end
+
+    should "allow an administrator for any type" do
+      admin = User.find(1)
+
+      assert create_command(:global, user: @user).editable_by?(admin)
+      assert create_command(:project, name: "p-cmd", user: @user, project: @project).editable_by?(admin)
+      assert create_command(:user, name: "u-cmd", user: @user, user_scope: :common).editable_by?(admin)
+    end
+
+    should "follow view_ai_helper for the creator of a project command" do
+      creator, role = create_member_with_exact_permissions([ :view_ai_helper ], project: @project)
+      command = create_command(:project, user: creator, project: @project)
+
+      assert command.editable_by?(creator)
+
+      role.remove_permission!(:view_ai_helper)
+      assert_not AiHelperCustomCommand.find(command.id).editable_by?(User.find(creator.id))
+    end
+
+    should "allow the creator of a common user command and deny others" do
+      command = create_command(:user, user: @user, user_scope: :common)
+
+      assert command.editable_by?(@user)
       assert_not command.editable_by?(@another_user)
     end
 
-    should "allow admin to edit" do
-      command = AiHelperCustomCommand.create!(
-        name: "test",
-        prompt: "Test prompt",
-        command_type: :global,
-        user: @user
-      )
+    should "deny the creator of a project-limited user command without view_ai_helper" do
+      creator = member_with([ :view_issues ], project: @project)
+      command = create_command(:user, user: creator, user_scope: :project_limited, project: @project)
 
-      admin = User.find(1)
-
-      assert command.editable_by?(admin)
+      assert_not command.editable_by?(creator)
     end
   end
 
-  context "#visible_to?" do
-    should "be visible to all users for global commands" do
-      command = AiHelperCustomCommand.create!(
-        name: "test",
-        prompt: "Test prompt",
-        command_type: :global,
-        user: @user
-      )
-
-      assert command.visible_to?(@another_user)
+  context "selectable types and scopes" do
+    setup do
+      @project.enable_module!(:ai_helper)
+      @admin = User.find(1)
+      @plain = member_with([ :view_issues ], project: @project)
+      @viewer = member_with([ :view_ai_helper ], project: @project)
+      @global_holder = member_with([ :manage_ai_helper_global_custom_commands ], project: Project.find(2))
+      @both = member_with([ :view_ai_helper, :manage_ai_helper_global_custom_commands ], project: @project)
     end
 
-    should "be visible to project members for project commands" do
-      command = AiHelperCustomCommand.create!(
-        name: "test",
-        prompt: "Test prompt",
-        command_type: :project,
-        project: @project,
-        user: @user
-      )
-
-      # Assuming @another_user is a member of @project
-      # This might need adjustment based on fixtures
-      assert command.visible_to?(@another_user, project: @project)
+    should "offer only user commands to a user with no AI Helper permission" do
+      assert_equal %w[user], AiHelperCustomCommand.selectable_command_types(user: @plain, project: @project)
+      assert_equal %w[common], AiHelperCustomCommand.selectable_user_scopes(user: @plain, project: @project)
     end
 
-    should "not be visible to other users for user commands" do
-      command = AiHelperCustomCommand.create!(
-        name: "test",
-        prompt: "Test prompt",
-        command_type: :user,
-        user_scope: :common,
-        user: @user
-      )
-
-      assert_not command.visible_to?(@another_user)
+    should "offer project and user commands with view_ai_helper in the project" do
+      assert_equal %w[project user], AiHelperCustomCommand.selectable_command_types(user: @viewer, project: @project)
+      assert_equal %w[common project_limited], AiHelperCustomCommand.selectable_user_scopes(user: @viewer, project: @project)
     end
 
-    should "be visible to the owner for user commands" do
-      command = AiHelperCustomCommand.create!(
-        name: "test",
-        prompt: "Test prompt",
-        command_type: :user,
-        user_scope: :common,
-        user: @user
-      )
-
-      assert command.visible_to?(@user)
+    should "offer global commands to a holder of the global permission" do
+      assert_equal %w[global user], AiHelperCustomCommand.selectable_command_types(user: @global_holder, project: @project)
+      assert_equal %w[global project user], AiHelperCustomCommand.selectable_command_types(user: @both, project: @project)
     end
+
+    should "offer every type and scope to an administrator in a project" do
+      assert_equal %w[global project user], AiHelperCustomCommand.selectable_command_types(user: @admin, project: @project)
+      assert_equal %w[common project_limited], AiHelperCustomCommand.selectable_user_scopes(user: @admin, project: @project)
+    end
+
+    should "not offer project commands or project-limited scope without a project" do
+      assert_equal %w[global user], AiHelperCustomCommand.selectable_command_types(user: @admin, project: nil)
+      assert_equal %w[common], AiHelperCustomCommand.selectable_user_scopes(user: @admin, project: nil)
+      assert_equal %w[user], AiHelperCustomCommand.selectable_command_types(user: @viewer, project: nil)
+      assert_equal %w[common], AiHelperCustomCommand.selectable_user_scopes(user: @viewer, project: nil)
+    end
+  end
+
+  context "global custom command permission" do
+    should "not be granted to any existing role" do
+      assert(Role.all.none? { |role| role.permissions.include?(:manage_ai_helper_global_custom_commands) })
+    end
+
+    should "be registered as a logged-in permission of the ai_helper module with a label in en and ja" do
+      permission = Redmine::AccessControl.permission(:manage_ai_helper_global_custom_commands)
+
+      assert_not_nil permission
+      assert_equal :ai_helper, permission.project_module
+      assert_not permission.public?
+      assert_not permission.require_member?
+      assert permission.require_loggedin?
+      %i[en ja].each do |locale|
+        assert I18n.exists?(:permission_manage_ai_helper_global_custom_commands, locale), locale
+      end
+    end
+  end
+
+  context "permitted_for?" do
+    setup do
+      @project.enable_module!(:ai_helper)
+      @admin = User.find(1)
+    end
+
+    should "allow a global command for a non-admin holding the permission in another project" do
+      user = member_with([ :manage_ai_helper_global_custom_commands ], project: Project.find(2))
+
+      assert build_command(:global).permitted_for?(user)
+    end
+
+    should "deny a global command without the permission" do
+      user = member_with([ :view_ai_helper ], project: @project)
+
+      assert_not build_command(:global).permitted_for?(user)
+    end
+
+    should "allow a global command for an administrator" do
+      assert build_command(:global).permitted_for?(@admin)
+    end
+
+    should "allow a project command with view_ai_helper" do
+      user = member_with([ :view_ai_helper ], project: @project)
+
+      assert build_command(:project, project: @project).permitted_for?(user)
+    end
+
+    should "deny a project command without view_ai_helper" do
+      user = member_with([ :view_issues ], project: @project)
+
+      assert_not build_command(:project, project: @project).permitted_for?(user)
+    end
+
+    should "deny a project command without a project" do
+      assert_not build_command(:project).permitted_for?(@admin)
+    end
+
+    should "deny a project command when the module is disabled, even for an administrator" do
+      @project.disable_module!(:ai_helper)
+
+      assert_not build_command(:project, project: @project.reload).permitted_for?(@admin)
+    end
+
+    should "deny a project command for an archived project, even for an administrator" do
+      @project.update_column(:status, Project::STATUS_ARCHIVED)
+
+      assert_not build_command(:project, project: Project.find(@project.id)).permitted_for?(@admin)
+    end
+
+    should "apply the project rule to a project-limited user command" do
+      allowed = member_with([ :view_ai_helper ], project: @project)
+      denied = member_with([ :view_issues ], project: @project)
+      command = build_command(:user, user_scope: :project_limited, project: @project)
+
+      assert command.permitted_for?(allowed)
+      assert_not command.permitted_for?(denied)
+      assert_not build_command(:user, user_scope: :project_limited).permitted_for?(@admin)
+    end
+
+    should "allow a common user command for any logged-in user" do
+      assert build_command(:user, user_scope: :common).permitted_for?(@another_user)
+      assert_not build_command(:user, user_scope: :common).permitted_for?(User.anonymous)
+    end
+
+    should "raise for an unknown type or scope" do
+      command = build_command(:global)
+      command.stubs(:command_type).returns("bogus")
+      assert_raises(ArgumentError) { command.permitted_for?(@admin) }
+
+      user_command = build_command(:user, user_scope: :common)
+      user_command.stubs(:user_scope).returns("bogus")
+      assert_raises(ArgumentError) { user_command.permitted_for?(@admin) }
+    end
+  end
+
+  context "blank command_type or user_scope" do
+    should "not be authorizable without a type, or a user command without a scope" do
+      assert_not build_command(nil).authorizable?
+      assert_not build_command(:user, user_scope: nil).authorizable?
+      assert build_command(:global).authorizable?
+      assert build_command(:user, user_scope: :common).authorizable?
+    end
+
+    should "require a user scope for a user command" do
+      command = build_command(:user, user_scope: nil)
+
+      assert_not command.valid?
+      assert command.errors[:user_scope].present?
+      assert build_command(:global).valid?
+    end
+
+    should "let the creator of an existing user command without a scope edit it, but not another user" do
+      command = create_command(:user, user: @user, user_scope: :common)
+      command.update_column(:user_scope, nil)
+      command = AiHelperCustomCommand.find(command.id)
+
+      assert command.editable_by?(@user)
+      assert_not command.editable_by?(@another_user)
+    end
+  end
+
+  context "#permitted_for? in a closed project" do
+    should "deny an administrator for project-bound commands" do
+      @project.enable_module!(:ai_helper)
+      @project.update_column(:status, Project::STATUS_CLOSED)
+
+      assert_not build_command(:project, project: Project.find(@project.id)).permitted_for?(User.find(1))
+    end
+  end
+
+  context "#project_bound?" do
+    should "be true for project and project-limited user commands only" do
+      assert build_command(:project, project: @project).project_bound?
+      assert build_command(:user, user_scope: :project_limited, project: @project).project_bound?
+      assert_not build_command(:user, user_scope: :common).project_bound?
+      assert_not build_command(:global).project_bound?
+    end
+  end
+
+  private
+
+  def create_command(type, name: "edit-test", user:, user_scope: nil, project: nil)
+    AiHelperCustomCommand.create!(name: name, prompt: "p", command_type: type, user_scope: user_scope,
+                                  project: project, user: user)
+  end
+
+  # Role 1 is the role that makes user 2 a member of project 1
+  def grant_global_permission
+    Role.find(1).add_permission!(:manage_ai_helper_global_custom_commands)
+  end
+
+  def build_command(type, user_scope: nil, project: nil)
+    AiHelperCustomCommand.new(
+      name: "perm-test", prompt: "p", command_type: type,
+      user_scope: user_scope, project: project, user: @user
+    )
+  end
+
+  def member_with(permissions, project:)
+    create_member_with_exact_permissions(permissions, project: project).first
   end
 end

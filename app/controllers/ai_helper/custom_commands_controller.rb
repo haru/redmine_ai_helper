@@ -9,7 +9,7 @@ module AiHelper
 
     before_action :require_login
     before_action :find_project, only: [ :index, :new, :create, :edit, :update, :destroy, :available ]
-    before_action :authorize_ai_helper, only: [ :index, :available ]
+    before_action :authorize_ai_helper, only: [ :index, :available, :new, :create, :edit, :update, :destroy ]
     before_action :find_command, only: [ :edit, :update, :destroy ]
     before_action :authorize_command_edit, only: [ :edit, :update, :destroy ]
 
@@ -63,6 +63,9 @@ module AiHelper
       @command.user = User.current
       # Force project based on current context; user cannot set project via form
       @command.project = @project
+      # Judge the state the command would have after the save, before validation.
+      # A blank type or scope cannot be judged; the save then fails validation.
+      return render_403 if @command.authorizable? && !@command.permitted_for?(User.current)
 
       if @command.save
         flash[:notice] = l(:notice_successful_create)
@@ -79,6 +82,10 @@ module AiHelper
       # Apply permitted params then force project based on context
       @command.assign_attributes(command_params)
       @command.project = @project
+      # Judge the state the command would have after the save, before validation.
+      # A blank type or scope cannot be judged; the save then fails validation.
+      return render_403 if @command.authorizable? && !@command.permitted_for?(User.current)
+
       if @command.save
         flash[:notice] = l(:notice_successful_update)
         redirect_to_command_list
@@ -112,12 +119,15 @@ module AiHelper
     def find_command
       command_id = params[:custom_command_id] || params[:id]
       @command = AiHelperCustomCommand.find(command_id)
+      # A command that belongs to a project is only handled from that project's URL
+      render_404 if @command.project_bound? && @command.project_id != @project&.id
     rescue ActiveRecord::RecordNotFound
       render_404
     end
 
     def authorize_ai_helper
-      # Check AI helper usage permission
+      # Every action, including create, edit, update and destroy, needs
+      # view_ai_helper on a project URL and a login elsewhere
       if @project
         # Project context: requires view_ai_helper permission
         return if User.current.allowed_to?(:view_ai_helper, @project)

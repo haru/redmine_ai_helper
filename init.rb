@@ -18,6 +18,7 @@ require "redmine_ai_helper/util/config_file"
 require "redmine_ai_helper/util/permission_checker"
 require "redmine_ai_helper/web_citation"
 require "redmine_ai_helper/user_patch"
+require "redmine_ai_helper/anonymous_user_patch"
 require "redmine_ai_helper/project_patch"
 require "redmine_ai_helper/projects_helper_patch"
 require "redmine_ai_helper/projects_queries_helper_patch"
@@ -70,7 +71,7 @@ Redmine::Plugin.register :redmine_ai_helper do
                     :index, :health_report_history, :health_report_show, :compare_health_reports, :comparison_pdf, :comparison_markdown,
                     :health_report_markdown, :health_report_content
                   ]
-                }
+                }, require: :loggedin
     permission :settings_ai_helper,
                {
                  ai_helper_project_settings: [ :show, :update ]
@@ -83,6 +84,10 @@ Redmine::Plugin.register :redmine_ai_helper do
                {
                  ai_helper_dashboard: [ :health_report_update, :health_report_preview ]
                }, require: :member
+    # Authorizes creating and managing global custom commands. No controller
+    # action is bound to it: AiHelperCustomCommand#permitted_for? checks it
+    # with `global: true`, so a role in any project can grant it.
+    permission :manage_ai_helper_global_custom_commands, {}, require: :loggedin
   end
 
   menu :admin_menu, "icon ai_helper", {

@@ -2,6 +2,108 @@ require File.expand_path("../../../test_helper", __FILE__)
 require "redmine_ai_helper/util/permission_checker"
 
 class RedmineAiHelper::Util::PermissionCheckerTest < ActiveSupport::TestCase
+  CHECKER = RedmineAiHelper::Util::PermissionChecker
+
+  def sql_ids(user, flag)
+    Project.where(CHECKER.data_access_condition(user, all_projects_scope: flag)).order(:id).ids
+  end
+
+  def self.should_give_the_anonymous_user_no_ai_helper_data
+    should "report the module as not enabled and the data as not accessible" do
+      assert_equal false, CHECKER.module_enabled?(project: Project.find(1), user: User.anonymous)
+      assert_equal false, CHECKER.data_accessible?(project: Project.find(1), user: User.anonymous, all_projects_scope: false)
+      assert_empty CHECKER.accessible_projects(Project.where(id: 1), user: User.anonymous, all_projects_scope: false)
+    end
+
+    should "select no project in SQL when all_projects_scope is OFF" do
+      assert_empty sql_ids(User.anonymous, false)
+    end
+
+    should "select only what data_accessible? allows in SQL when all_projects_scope is ON" do
+      expected = Project.order(:id).select { |p|
+        CHECKER.data_accessible?(project: p, user: User.anonymous, all_projects_scope: true)
+      }.map(&:id)
+
+      assert_not_empty expected
+      assert_not_includes expected, 1
+      assert_equal expected, sql_ids(User.anonymous, true)
+    end
+  end
+
+  context "PermissionChecker.ai_helper_action?" do
+    setup { @checker = RedmineAiHelper::Util::PermissionChecker }
+
+    should "return true for every AI Helper permission name" do
+      AI_HELPER_PERMISSIONS.each do |name|
+        assert_equal true, @checker.ai_helper_action?(name), name.to_s
+      end
+    end
+
+    should "return false for other permission names" do
+      assert_equal false, @checker.ai_helper_action?(:view_issues)
+      assert_equal false, @checker.ai_helper_action?(:no_such_permission)
+    end
+
+    should "return true for a controller and action of an AI Helper permission" do
+      [
+        { controller: "ai_helper", action: "chat" },
+        { controller: "ai_helper_dashboard", action: "index" },
+        { controller: "ai_helper_project_settings", action: "update" },
+        { controller: :ai_helper, action: :chat }
+      ].each do |action|
+        assert_equal true, @checker.ai_helper_action?(action), action.inspect
+      end
+    end
+
+    should "return false for another controller and action" do
+      assert_equal false, @checker.ai_helper_action?({ controller: "issues", action: "show" })
+    end
+
+    should "raise ArgumentError for a String or nil" do
+      assert_raises(ArgumentError) { @checker.ai_helper_action?("view_ai_helper") }
+      assert_raises(ArgumentError) { @checker.ai_helper_action?(nil) }
+    end
+  end
+
+  context "PermissionChecker.sub_issue_creatable?" do
+    setup do
+      @project = Project.find(1)
+      @user = User.find(2)
+    end
+
+    should "return true when the user has add_issues and manage_subtasks" do
+      @user.stubs(:allowed_to?).with(:add_issues, @project).returns(true)
+      @user.stubs(:allowed_to?).with(:manage_subtasks, @project).returns(true)
+
+      assert RedmineAiHelper::Util::PermissionChecker.sub_issue_creatable?(project: @project, user: @user)
+    end
+
+    should "return false when the user lacks add_issues" do
+      @user.stubs(:allowed_to?).with(:add_issues, @project).returns(false)
+      @user.stubs(:allowed_to?).with(:manage_subtasks, @project).returns(true)
+
+      assert_not RedmineAiHelper::Util::PermissionChecker.sub_issue_creatable?(project: @project, user: @user)
+    end
+
+    should "return false when the user lacks manage_subtasks" do
+      @user.stubs(:allowed_to?).with(:add_issues, @project).returns(true)
+      @user.stubs(:allowed_to?).with(:manage_subtasks, @project).returns(false)
+
+      assert_not RedmineAiHelper::Util::PermissionChecker.sub_issue_creatable?(project: @project, user: @user)
+    end
+
+    should "default to User.current when user is not specified" do
+      previous = User.current
+      User.current = @user
+      @user.stubs(:allowed_to?).with(:add_issues, @project).returns(true)
+      @user.stubs(:allowed_to?).with(:manage_subtasks, @project).returns(true)
+
+      assert RedmineAiHelper::Util::PermissionChecker.sub_issue_creatable?(project: @project)
+    ensure
+      User.current = previous
+    end
+  end
+
   context "PermissionChecker.module_enabled?" do
     setup do
       @project = Project.find(1)
@@ -262,6 +364,32 @@ class RedmineAiHelper::Util::PermissionCheckerTest < ActiveSupport::TestCase
 
         assert_equal ruby_ids, sql_ids, "SQL condition and data_accessible? disagree with all_projects_scope=#{flag}"
       end
+    end
+  end
+
+  context "PermissionChecker for the anonymous user" do
+    fixtures :projects, :enabled_modules, :users, :roles, :members, :member_roles
+
+    setup { EnabledModule.create!(project_id: 1, name: "ai_helper") }
+
+    context "with the Anonymous role granting view_ai_helper" do
+      setup { Role.anonymous.add_permission!(:view_ai_helper) }
+
+      should_give_the_anonymous_user_no_ai_helper_data
+    end
+
+    context "with a role through the anonymous group" do
+      setup do
+        create_member_with_exact_permissions(%i[view_ai_helper view_issues], project: Project.find(1), user: Group.anonymous)
+      end
+
+      should_give_the_anonymous_user_no_ai_helper_data
+    end
+
+    should "keep selecting the project for a logged-in non-member" do
+      Role.non_member.add_permission!(:view_ai_helper)
+
+      assert_includes sql_ids(User.find_by(login: "rhill"), false), 1
     end
   end
 

@@ -26,6 +26,7 @@ en:
   ai_helper_summary_generation_failed: "Failed to generate summary"
   ai_helper_error_occurred: "An error occurred"
   permission_view_ai_helper: "View AI Helper"
+  permission_manage_ai_helper_global_custom_commands: "Manage global custom commands"
   permission_settings_ai_helper: "Project Settings"
   permission_delete_ai_helper_health_reports: "Delete Health Reports"
   permission_edit_ai_helper_health_reports: "Edit health reports"
@@ -90,6 +91,7 @@ en:
         label: "Imported from the chat channel"
     notice_sub_issues_added: "Sub-issues have been added"
     error_invalid_assignee: "Invalid assignee for '%{subject}' - user is not authorized for this tracker"
+    error_sub_issue_tracker_not_allowed: "Cannot add '%{subject}' - you are not allowed to add issues with this tracker"
     error_empty_issue_summary: "The AI model returned an empty summary. This can happen if the model runs out of tokens while reasoning; consider increasing max_tokens in the model profile."
     chat:
       planning: "Creating execution plan..."

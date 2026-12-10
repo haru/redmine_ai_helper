@@ -199,3 +199,28 @@ A concrete, checkable rule to apply when generating future code.
 | [CRF-113](./113-adr-overstated-faraday-wrapping.md) | ADR-074 and the wiki said RubyLLM 2.2 never lets Faraday errors through | doc-comment | Local AI review | Not yet |
 | [CRF-114](./114-timeout-tests-missed-branches-and-real-middleware.md) | Timeout tests missed the non-ConnectionError branch and most real-middleware paths | test-gap | Local AI review | Not yet |
 | [CRF-115](./115-duplicated-timeout-predicate-and-fixture-nits.md) | Timeout predicate and log wording copied into three places, plus test fixture nits | readability | Local AI review | Not yet |
+| [CRF-116](./116-scope-argument-not-checked.md) | Access scope accepted any object that answers admin? | edge-case | Local AI review | Not yet |
+| [CRF-117](./117-highest-impact-consumer-of-guard-untested.md) | The LLM call was not tested behind the new session guard | test-gap | Local AI review | Not yet |
+| [CRF-118](./118-access-change-comments-and-records-incomplete.md) | Access rule change left the cause, the action comment and a translation out | doc-comment | Local AI review | Not yet |
+| [CRF-119](./119-duplicated-scoped-lookup-and-unused-factory.md) | The scoped lookup was written twice and an existing factory was not used | readability | Local AI review | Not yet |
+| [CRF-120](./120-sub-issue-permission-tests-missed-success-paths-and-guard.md) | Sub-issue permission tests missed the non-admin success paths, one guard and the MCP entry point | test-gap | Local AI review | AGENTS.md |
+| [CRF-121](./121-sub-issue-permission-docs-and-yard-inexact.md) | Sub-issue permission YARD, ADR, wiki and tool description were inexact or incomplete | doc-comment | Local AI review | Not yet |
+| [CRF-122](./122-sub-issue-permission-check-duplicated-in-three-places.md) | The add_issues and manage_subtasks check was written in three places and the test member setup in five | readability | Local AI review | Not yet |
+| [CRF-123](./123-sub-issue-403-page-inserted-as-draft.md) | The sub-issue generator inserted a 403 page into the issue screen as if it were a draft | error-handling | Local AI review | Not yet |
+| [CRF-124](./124-blank-enum-value-raised-in-authorization-check.md) | A blank command_type or user_scope raised in the authorization check and gave a 500 | error-handling | Local AI review | Not yet |
+| [CRF-125](./125-new-before-action-guard-masked-by-other-guards-in-tests.md) | Tests for the new authorize_ai_helper guard were masked by other guards | test-gap | Local AI review | Not yet |
+| [CRF-126](./126-custom-command-docs-overstated-admin-and-list-behaviour.md) | Custom command docs overstated admin access, the lists and the 404 | doc-comment | Local AI review | Not yet |
+| [CRF-127](./127-custom-command-helpers-duplicated-in-model-controller-and-tests.md) | Custom command rule and test member setup were duplicated | readability | Local AI review | Not yet |
+| [CRF-128](./128-redmine-check-reproduced-only-in-part.md) | Redmine's field checks were reproduced in part, so a comment-only user could change custom fields and the tracker workflow was read too late | permission | Local AI review | Not yet |
+| [CRF-129](./129-issue-write-docs-claimed-unreachable-branch.md) | Issue write authorization docs claimed a check could never fail alone and named the wrong cause | doc-comment | Local AI review | AGENTS.md |
+| [CRF-130](./130-issue-write-tests-missed-second-conditions.md) | Issue write authorization tests never drove the second condition of two-part guards or a renamed argument | test-gap | Local AI review | AGENTS.md |
+| [CRF-131](./131-user-refusals-raised-and-dropped-custom-field.md) | Issue write tools raised on user-caused refusals and silently dropped a custom field not enabled for the issue | error-handling | Local AI review | Not yet |
+| [CRF-132](./132-issue-write-checks-and-test-setup-duplicated.md) | Issue write checks repeated a 13-argument call and the visibility rule, and tests repeated the member setup | readability | Local AI review | AGENTS.md |
+| [CRF-133](./133-tool-arguments-silently-widened-results.md) | User tools accepted arguments that widened the result or raised | edge-case | Local AI review | Not yet |
+| [CRF-134](./134-tool-descriptions-did-not-match-behaviour.md) | Tool descriptions and YARD did not match what the user tools do | doc-comment | Local AI review | Not yet |
+| [CRF-135](./135-user-tools-tests-missed-entry-points-and-controls.md) | User tools tests missed the MCP refusal and visibility paths and a capture control | test-gap | Local AI review | Not yet |
+| [CRF-136](./136-user-tools-copied-value-formatter.md) | User tools copied the refused-value formatter and repeated test code | readability | Local AI review | Not yet |
+| [CRF-137](./137-permission-override-raised-on-string-action.md) | Permission override raised on a String action that Redmine answers false for | edge-case | Local AI review | Not yet |
+| [CRF-138](./138-nil-delegation-test-passed-without-super.md) | Tests of the nil action passed even if the override answered by itself | test-gap | Local AI review | Not yet |
+| [CRF-139](./139-permission-list-built-on-every-check.md) | Permission check built a filtered permission list on every call | performance | Local AI review | Not yet |
+| [CRF-140](./140-permission-list-constant-copied-across-tests.md) | The AI Helper permission list was written out in three test files | readability | Local AI review | AGENTS.md |

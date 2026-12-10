@@ -192,8 +192,35 @@ class IssueToolsTest < ActiveSupport::TestCase
         assert_nil response[:issue_id]
       end
 
+      should "reject a tracker the user may not add issues with" do
+        user, = create_project_member(%i[add_issues], add_issue_tracker_ids: [ 2 ])
+        previous_user = User.current
+        User.current = user
+
+        error = assert_tool_error do
+          @provider.validate_new_issue(project_id: 1, tracker_id: 1, status_id: 1, subject: "test issue")
+        end
+        assert_match(/tracker 1 is not allowed/, error)
+      ensure
+        User.current = previous_user if previous_user
+      end
+
+      should "reject a status the workflow does not allow for a new issue" do
+        user, role = create_project_member(%i[add_issues])
+        WorkflowTransition.create!(role_id: role.id, tracker_id: 1, old_status_id: 1, new_status_id: 2)
+        previous_user = User.current
+        User.current = user
+
+        error = assert_tool_error do
+          @provider.validate_new_issue(project_id: 1, tracker_id: 1, status_id: 3, subject: "test issue")
+        end
+        assert_match(/status 3 is not allowed for new issues in project 1/, error)
+      ensure
+        User.current = previous_user if previous_user
+      end
+
       should "return error with invalid project" do
-        assert_raises(RuntimeError, "Validation failed") do
+        assert_tool_error do
           @provider.validate_new_issue(project_id: 999, tracker_id: 1, status_id: 1, subject: "test issue", description: "test description")
         end
       end
@@ -222,9 +249,32 @@ class IssueToolsTest < ActiveSupport::TestCase
       end
 
       should "return error with invalid issue" do
-        assert_raises(RuntimeError, "Issue not found") do
+        assert_tool_error do
           @provider.validate_update_issue(issue_id: 999, subject: "test issue")
         end
+      end
+
+      should "reject a read-only field" do
+        user, role = create_project_member(%i[edit_issues])
+        WorkflowPermission.create!(role_id: role.id, tracker_id: 1, old_status_id: 1, field_name: "due_date", rule: "readonly")
+        User.current = user
+
+        error = assert_tool_error { @provider.validate_update_issue(issue_id: 1, due_date: "2030-01-01") }
+
+        assert_match(/due_date "2030-01-01" is not allowed for issue 1/, error)
+      end
+
+      should "treat an issue the user cannot see as missing and not return its subject" do
+        user, = create_project_member(%i[edit_issues], issues_visibility: "own")
+        hidden = Issue.generate!(project_id: 1, author_id: 2, subject: "Secret subject")
+        User.current = user
+
+        hidden_error = assert_tool_error { @provider.validate_update_issue(issue_id: hidden.id, subject: "x") }
+        missing_error = assert_tool_error { @provider.validate_update_issue(issue_id: 999, subject: "x") }
+
+        assert_equal "Issue not found. id = #{hidden.id}", hidden_error
+        assert_equal "Issue not found. id = 999", missing_error
+        assert_no_match(/Secret/, hidden_error)
       end
     end
   end

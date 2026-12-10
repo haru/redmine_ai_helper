@@ -10,6 +10,34 @@ class AiHelperConversationTest < ActiveSupport::TestCase
     assert_not_nil @ai_helper
   end
 
+  context "visible" do
+    setup do
+      @own = AiHelperConversation.create!(title: "own conversation", user: User.find(2))
+      @others = AiHelperConversation.create!(title: "other conversation", user: User.find(3))
+    end
+
+    should "return only the user's own conversations to a non-admin" do
+      assert_not User.find(2).admin?
+
+      visible = AiHelperConversation.visible(User.find(2))
+
+      assert_includes visible, @own
+      assert_not_includes visible, @others
+    end
+
+    should "return other users' conversations to an admin" do
+      assert User.find(1).admin?
+
+      assert_includes AiHelperConversation.visible(User.find(1)), @others
+    end
+
+    should "reject anything but a saved user" do
+      [ nil, User.new, Group.first || Group.create!(lastname: "visible scope group") ].each do |argument|
+        assert_raises(ArgumentError, argument.inspect) { AiHelperConversation.visible(argument) }
+      end
+    end
+  end
+
   context "messages_for_openai" do
     setup do
       @conversation = AiHelperConversation.create!(title: "context conversation", user: User.find(1))

@@ -1,8 +1,8 @@
 ---
 title: Tool System
 type: component
-sources: [S008, S016, S026, S032, S033, S034, S036, S041, S042]
-updated: 2026-11-21
+sources: [S008, S016, S026, S032, S033, S034, S036, S041, S042, S066]
+updated: 2026-12-01
 ---
 
 # Tool System
@@ -40,6 +40,7 @@ Permission checks and read-only filtering are on a separate page. See [Tool Syst
 | `ProjectTools`, `VersionTools` | Metadata; `accessible_project?` checks |
 | `VersionWriteTools` | Version create/update/delete — see [Version Write Tools](./version-write-tools.md) (S041) |
 | `WikiTools`, `WikiWriteTools` | Wiki read / write — see [Wiki Tools](./wiki-tools.md) |
+| `TimeEntryTools` | Time entries by work date — see [Time Entry Listing](./time-entry-listing.md) (S066) |
 | `VectorTools` | Semantic search over Qdrant |
 | `FileTools` | Document analysis via prompt templates |
 | `ImageTools` | Image-attachment handling |
@@ -70,3 +71,4 @@ Permission checks and read-only filtering are on a separate page. See [Tool Syst
 - [Version Write Tools](./version-write-tools.md)
 - [Project Management Tools](./project-management-tools.md)
 - [All-Projects Data-Access Scope](./all-projects-data-access-scope.md)
+- [Time Entry Listing](./time-entry-listing.md)

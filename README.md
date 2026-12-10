@@ -176,6 +176,14 @@ Three scope levels are available: **Global** (available across all projects), **
 
 Commands support template variables `{input}`, `{user_name}`, `{project_name}`, and `{datetime}` for dynamic prompt generation. You can manage custom commands from the "Custom Commands" tab on the AI Helper dashboard.
 
+Who can create, edit and delete commands:
+
+- **User** commands: any logged-in user for their own commands (from a project's pages, "View AI Helper" in that project is also needed). A user command limited to a project also needs the "View AI Helper" permission in that project.
+- **Project** commands: users with the "View AI Helper" permission in that project, and only from that project's pages.
+- **Global** commands: users whose role has the "Manage global custom commands" permission in any project (the Non member role included), and administrators.
+- A creator who no longer has the permission for the command's type cannot edit or delete it. Administrators can edit and delete any command, except a project command (or a user command limited to a project) whose project has the AI Helper module disabled or is closed or archived.
+- After updating, the new "Manage global custom commands" permission is not given to any role. Until an administrator adds it to a role (Administration > Roles and permissions), only administrators can create, edit or delete global commands. Existing global commands keep working.
+
 ## Project Health Report
 
 You can generate a project health report using the AI Helper Plugin. This feature provides a comprehensive overview of the project's status, including metrics such as open issues, closed issues, and overall project health.
@@ -390,6 +398,16 @@ You can optionally configure a separate model profile for tasks that require dee
 1. Go to "Roles and permissions" in the administration menu
 2. Configure the AI Helper permissions for each role as needed
 
+Visitors who are not logged in (the anonymous user) cannot use AI Helper,
+because Redmine treats all of them as one user and they would share
+conversations. The permissions cannot be set on the Anonymous role, and they
+have no effect when granted through a role of the "Anonymous users" group.
+
+If an earlier version let anonymous visitors use AI Helper, they can no longer
+do so after the update. Running the plugin migration
+(`bundle exec rake redmine:plugins:migrate RAILS_ENV=production`) removes the
+"View AI Helper" permission from the Anonymous role.
+
 ## Project-specific Settings
 
 1. Open the settings page for each project where you want to use the plugin
@@ -583,6 +601,7 @@ All requests must include a Redmine API key in the `X-Redmine-API-Key` header. T
 | Project management | `capable_project_props`, `create_project`, `update_project`, `update_modules`, `add_trackers`, `remove_trackers` | Create and update projects, enable or disable modules, assign or unassign trackers (no delete) |
 | Member | `find_member_candidates`, `list_managed_roles`, `add_member`, `update_member_roles`, `remove_member` | Add members, change their roles, remove them |
 | Category | `list_categories`, `create_category`, `update_category` | List, create, and update issue categories (no delete) |
+| Time entry | `list_time_entries` | List individual time entries (timesheet) by work date |
 | Wiki | `read_wiki_page`, `list_wiki_pages` | Wiki page access |
 | Repository | `repository_info`, `read_file`, `read_diff` | Source code and revision access |
 | Board | `list_boards`, `read_message` | Forum and message access |

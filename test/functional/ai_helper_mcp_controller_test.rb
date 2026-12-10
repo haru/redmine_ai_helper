@@ -175,6 +175,41 @@ class AiHelperMcpControllerTest < ActionController::TestCase
 
       assert_equal false, body.dig("result", "isError")
     end
+
+    should "return the users from list_users through the real tool" do
+      query = { limit: 1, sort: { field_name: "id", order: "asc" } }
+      post :handle_request, body: tools_call_payload("list_users", { query: query }), as: :json
+      body = JSON.parse(@response.body)
+
+      assert_equal false, body.dig("result", "isError")
+      users = JSON.parse(body.dig("result", "content", 0, "text"))["users"]
+      assert_equal([ User.where(type: "User", status: User::STATUS_ACTIVE).minimum(:id) ], users.map { |u| u["id"] })
+    end
+
+    should "apply the requester's visibility to list_users" do
+      requester, _role = create_project_member([], users_visibility: "members_of_visible_projects")
+      outsider = User.generate!
+      create_member_with_exact_permissions([ :view_issues ], project: Project.find(2), user: outsider)
+      @request.headers["X-Redmine-API-Key"] = requester.api_key
+      post :handle_request, body: tools_call_payload("list_users", { query: {} }), as: :json
+      body = JSON.parse(@response.body)
+
+      assert_equal false, body.dig("result", "isError"), body.inspect
+      ids = JSON.parse(body.dig("result", "content", 0, "text"))["users"].map { |u| u["id"] }
+      assert_includes ids, requester.id
+      assert_not_includes ids, outsider.id
+    end
+
+    should "return a list_users refusal as an MCP error" do
+      requester, _role = create_project_member([])
+      @request.headers["X-Redmine-API-Key"] = requester.api_key
+      post :handle_request, body: tools_call_payload("list_users", { query: { status: "locked" } }), as: :json
+      body = JSON.parse(@response.body)
+
+      assert_equal true, body.dig("result", "isError")
+      assert_equal "Permission denied: status \"locked\" can only be listed by administrators",
+                   body.dig("result", "content", 0, "text")
+    end
   end
 
   # ─── tools/call write tools (T020) ─────────────────────────────────────────
@@ -546,6 +581,44 @@ class AiHelperMcpControllerTest < ActionController::TestCase
 
   context "tools/call permission enforcement" do
     setup { set_valid_auth_headers }
+
+    should "reject a tracker the member may not add issues with and create no issue (091)" do
+      user, = create_project_member(%i[add_issues], add_issue_tracker_ids: [ 2 ])
+      EnabledModule.find_or_create_by!(project_id: 1, name: "ai_helper")
+      @request.headers["X-Redmine-API-Key"] = user.api_key
+      @request.headers["Accept"] = "application/json, text/event-stream"
+
+      assert_no_difference "Issue.count" do
+        post :handle_request,
+             body: tools_call_payload("create_new_issue", { project_id: 1, tracker_id: 1, subject: "Test", status_id: 1 }),
+             as: :json
+      end
+      body = JSON.parse(@response.body)
+
+      assert_equal true, body.dig("result", "isError")
+      assert_match(/tracker 1 is not allowed/, body.dig("result", "content").first["text"])
+    end
+
+    should "report a hidden issue as not found through validate_update_issue (093)" do
+      user, = create_project_member(%i[edit_issues], issues_visibility: "own")
+      hidden = Issue.generate!(project_id: 1, author_id: 2, subject: "Secret subject")
+      EnabledModule.find_or_create_by!(project_id: 1, name: "ai_helper")
+      @request.headers["X-Redmine-API-Key"] = user.api_key
+      @request.headers["Accept"] = "application/json, text/event-stream"
+      # A refusal caused by the request is an error result, not a failure to log with a backtrace.
+      RedmineAiHelper::CustomLogger.instance.expects(:error).never
+
+      post :handle_request,
+           body: tools_call_payload("validate_update_issue", { issue_id: hidden.id, subject: "x" }),
+           as: :json
+      body = JSON.parse(@response.body)
+
+      assert_equal true, body.dig("result", "isError")
+      text = body.dig("result", "content").first["text"]
+
+      assert_match(/Issue not found. id = #{hidden.id}/, text)
+      assert_no_match(/Secret/, text)
+    end
 
     should "return isError true when create_new_issue raises permission error" do
       RedmineAiHelper::Tools::IssueUpdateTools.any_instance.stubs(:create_new_issue).raises(RuntimeError, "Permission denied")

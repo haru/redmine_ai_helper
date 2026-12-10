@@ -127,3 +127,10 @@ Briefly describe alternatives that were rejected and why.
 | [072](./072-redmine-6-fallbacks-for-open-color-variables.md) | Redmine 6 fallbacks for Open Color variables in plugin stylesheets | Accepted |
 | [073](./073-issue-form-aids-reattach-on-rerender.md) | Re-attach the issue form aids on every re-render of #all_attributes | Accepted |
 | [074](./074-ruby-llm-2-2-connection-error-classification.md) | Classify LLM network failures with RubyLLM::ConnectionError | Accepted |
+| [075](./075-time-entry-tool-closed-projects.md) | Apply the AI Helper data access rule to closed projects in the time entry listing | Accepted |
+| [076](./076-conversation-access-owner-scope.md) | Limit chat conversation access to the owner, with administrators exempt | Accepted |
+| [077](./077-sub-issue-creation-authorization.md) | Check Redmine's issue creation permissions before drafting or creating sub-issues | Accepted |
+| [078](./078-custom-command-authorization.md) | Authorize custom command creation, editing and deletion | Accepted |
+| [079](./079-issue-write-tools-authorization.md) | Authorize issue creation and update by field, and hide issues the user cannot see | Accepted |
+| [080](./080-user-tools-argument-allowlist-and-visibility.md) | Check every user tool argument, build SQL from constants, and return only visible users | Accepted |
+| [081](./081-deny-ai-helper-permissions-to-anonymous-user.md) | Deny every AI Helper permission to the anonymous user | Accepted |

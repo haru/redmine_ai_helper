@@ -5,7 +5,7 @@ class AiHelperViewHookTest < ActionController::TestCase
 
   fixtures :projects, :issues, :issue_statuses, :trackers, :enumerations, :users, :issue_categories,
            :versions, :custom_fields, :custom_values, :groups_users, :members, :member_roles, :roles,
-           :user_preferences, :wikis, :wiki_pages, :wiki_contents
+           :user_preferences, :wikis, :wiki_pages, :wiki_contents, :enabled_modules
 
   def setup
     @controller = IssuesController.new
@@ -152,6 +152,33 @@ class AiHelperViewHookTest < ActionController::TestCase
     assert_nil doc.at_css("#ai-helper-stuff-todo-overlay")
     assert_nil doc.at_css("#ai-helper-stuff-todo-modal")
     assert_nil doc.at_css('meta[name="ai-helper-stuff-todo-url"]')
+  end
+
+  # --- Sub-issue generator button (091-fix-sub-issue-permission) ---
+
+  test "issue page shows the sub-issue generator to a member with add_issues and manage_subtasks" do
+    configure_model_profile
+    sign_in_project_member(%i[add_issues manage_subtasks])
+
+    get :show, params: { id: @issue.id }
+    assert_response :success
+
+    doc = Nokogiri::HTML(@response.body)
+    assert doc.at_css("#ai-helper-subissuer-generator-menu")
+    assert doc.at_css("#ai-helper-subissuer-generator-area")
+  end
+
+  test "issue page hides the sub-issue generator from a member without manage_subtasks" do
+    configure_model_profile
+    sign_in_project_member(%i[add_issues])
+
+    get :show, params: { id: @issue.id }
+    assert_response :success
+
+    doc = Nokogiri::HTML(@response.body)
+    assert doc.at_css("#issue_description_wiki"), "the issue description region must be rendered"
+    assert_nil doc.at_css("#ai-helper-subissuer-generator-menu")
+    assert_nil doc.at_css("#ai-helper-subissuer-generator-area")
   end
 
   # --- Chat popup (083-chat-form-popup) ---
@@ -317,6 +344,23 @@ class AiHelperViewHookTest < ActionController::TestCase
     assert doc.at_css("fieldset#add_notes"), "expected fieldset#add_notes (the hook region) to be rendered"
     assert_nil doc.at_css("#ai-helper-notes-checkbox-container")
     assert_nil doc.at_css("#ai-helper-typo-control-panel-notes")
+  end
+
+  private
+
+  # The sub-issue generator is rendered only when a model profile is set.
+  def configure_model_profile
+    setting = AiHelperSetting.find_or_create
+    setting.model_profile = AiHelperModelProfile.create!(name: "Sub-issue button profile", access_key: "test_key",
+                                                         llm_type: "OpenAI", llm_model: "gpt-3.5-turbo")
+    setting.save!
+  end
+
+  # Signs in a new non-admin member of project 1 with the given permissions
+  # in addition to the base AI Helper ones.
+  def sign_in_project_member(permissions)
+    user, = create_project_member(permissions, project: @project)
+    @request.session[:user_id] = user.id
   end
 end
 

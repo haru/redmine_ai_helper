@@ -26,6 +26,7 @@ ja:
   ai_helper_summary_generation_failed: "要約の生成に失敗しました"
   ai_helper_error_occurred: "エラーが発生しました"
   permission_view_ai_helper: "AIヘルパーの表示"
+  permission_manage_ai_helper_global_custom_commands: "グローバルカスタムコマンドの管理"
   permission_settings_ai_helper: "プロジェクトの設定"
   permission_delete_ai_helper_health_reports: "健全性レポートの削除"
   permission_edit_ai_helper_health_reports: "健全性レポートの編集"
@@ -90,6 +91,7 @@ ja:
         label: "チャットチャンネルから取り込んだ発言"
     notice_sub_issues_added: "子チケットが追加されました"
     error_invalid_assignee: "'%{subject}' の担当者が無効です。このトラッカーに対する権限がありません"
+    error_sub_issue_tracker_not_allowed: "'%{subject}' を追加できません。このトラッカーのチケットを追加する権限がありません"
     error_empty_issue_summary: "AIモデルが空の要約を返しました。推論中にトークンを使い切った場合に発生することがあります。モデルプロファイルの max_tokens を増やすことを検討してください。"
     chat:
       planning: "実行計画を作成中..."
