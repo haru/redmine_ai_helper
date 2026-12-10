@@ -32,9 +32,8 @@ class ProjectToolsTest < ActiveSupport::TestCase
     assert_equal 2, response.size
     project1 = Project.find(1)
     project2 = Project.find(2)
-    [ project1, project2 ].each_with_index do |project, index|
-      value = response[index]
-
+    # The tool does not order the projects, so match them by id.
+    [ project1, project2 ].zip(response.sort_by { |value| value[:id] }).each do |project, value|
       assert_equal project.id, value[:id]
       assert_equal project.name, value[:name]
     end
