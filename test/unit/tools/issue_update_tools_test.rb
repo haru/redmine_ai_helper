@@ -327,7 +327,7 @@ class IssueUpdateToolsTest < ActiveSupport::TestCase
 
         assert_equal "test issue", Issue.find(1).subject
         assert_equal original_journal_count + 1, Issue.find(1).journals.size
-        assert_equal "test comment", Issue.find(1).journals[original_journal_count].notes
+        assert_equal "test comment", Issue.find(1).journals.reorder(:id).last.notes
       end
 
       context "validate_only is true" do

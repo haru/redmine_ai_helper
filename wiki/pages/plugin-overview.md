@@ -1,8 +1,8 @@
 ---
 title: Plugin Overview
 type: concept
-sources: [S002, S003, S005, S013, S014, S033, S036, S042, S043, S044]
-updated: 2026-10-12
+sources: [S002, S003, S005, S013, S014, S033, S036, S042, S043, S044, S074]
+updated: 2026-12-10
 ---
 
 # Plugin Overview
@@ -58,6 +58,11 @@ over RubyLLM (S002, S005). This page is the hub linking the wiki's topic pages.
   either way (S033).
 - **Deployment note**: behind Nginx, SSE streaming needs specific proxy
   settings — see [Nginx SSE Proxy](./nginx-sse-proxy.md) (S002).
+
+## Development
+
+- **[Finding Row-Order Dependent Tests](./row-order-dependent-tests.md)** — how
+  to expose tests that rely on unordered query results (S074).
 
 ## Caveat
 

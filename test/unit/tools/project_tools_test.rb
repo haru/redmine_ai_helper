@@ -32,9 +32,8 @@ class ProjectToolsTest < ActiveSupport::TestCase
     assert_equal 2, response.size
     project1 = Project.find(1)
     project2 = Project.find(2)
-    [ project1, project2 ].each_with_index do |project, index|
-      value = response[index]
-
+    # The tool does not order the projects, so match them by id.
+    [ project1, project2 ].zip(response.sort_by { |value| value[:id] }).each do |project, value|
       assert_equal project.id, value[:id]
       assert_equal project.name, value[:name]
     end
@@ -87,8 +86,8 @@ class ProjectToolsTest < ActiveSupport::TestCase
 
     response = @provider.project_members(project_ids: [ project.id ])
 
-    assert_equal members.size, response[:projects][0][:members].size
-    assert_equal members.first.user_id, response[:projects][0][:members].first[:user_id]
+    # The association has no ORDER BY, so the database may return rows in any order.
+    assert_equal members.map(&:user_id).sort, response[:projects][0][:members].map { |m| m[:user_id] }.sort
   end
 
   def test_project_enabled_modules
@@ -97,8 +96,8 @@ class ProjectToolsTest < ActiveSupport::TestCase
 
     response = @provider.project_enabled_modules(project_id: project.id)
 
-    assert_equal enabled_modules.size, response[:enabled_modules].size
-    assert_equal enabled_modules.first.name, response[:enabled_modules].first[:name]
+    # The association has no ORDER BY, so the database may return rows in any order.
+    assert_equal enabled_modules.map(&:name).sort, response[:enabled_modules].map { |m| m[:name] }.sort
   end
 
   def test_list_project_activities

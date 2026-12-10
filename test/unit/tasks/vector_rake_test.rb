@@ -263,7 +263,7 @@ class VectorRegistRakeTest < ActiveSupport::TestCase
 
   context "regist rake task - US1" do
     should "only register issues from ai_helper enabled projects" do
-      enabled_issues = @project_with_module.issues.to_a
+      enabled_issues = @project_with_module.issues.order(:id).to_a
 
       @issue_db.expects(:add_datas).with(datas: enabled_issues).once
       @wiki_db.stubs(:add_datas)
