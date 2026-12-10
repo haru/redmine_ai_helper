@@ -407,6 +407,14 @@ class ProjectToolsTest < ActiveSupport::TestCase
     assert_match(/omit/i, schema[:function][:parameters][:properties][:project_id][:description])
   end
 
+  def test_list_project_activities_description_states_event_url_is_a_relative_path
+    schema = RedmineAiHelper::Tools::ProjectTools.function_schemas.to_openai_format.find do |f|
+      f[:function][:name].end_with?("__list_project_activities")
+    end
+
+    assert_includes schema[:function][:description], "relative to the Redmine root"
+  end
+
   def test_list_project_activities_limit_description_states_the_actual_default
     schema = RedmineAiHelper::Tools::ProjectTools.function_schemas.to_openai_format.find do |f|
       f[:function][:name].end_with?("__list_project_activities")
@@ -1512,5 +1520,107 @@ class ProjectToolsTest < ActiveSupport::TestCase
     # Repository metrics should be present when version is NOT specified
     assert metrics[:repository_metrics][:repository_available]
     assert metrics[:repository_metrics][:total_commits]
+  end
+end
+
+class ProjectToolsActivityUrlTest < ActiveSupport::TestCase
+  fixtures :projects, :projects_trackers, :trackers, :users, :email_addresses, :roles, :members, :member_roles,
+           :enabled_modules, :issues, :issue_statuses, :enumerations, :issue_categories, :journals, :journal_details,
+           :repositories, :changesets, :news, :documents, :attachments, :versions, :wikis, :wiki_pages,
+           :wiki_contents, :wiki_content_versions, :boards, :messages, :time_entries
+
+  # Stand-in for an activity event registered by another plugin.
+  FakeEvent = Struct.new(:id, :event_url)
+
+  def setup
+    EnabledModule.create!(project_id: 1, name: "ai_helper")
+    User.current = User.find(1)
+    @provider = RedmineAiHelper::Tools::ProjectTools.new
+  end
+
+  def teardown
+    User.current = nil
+  end
+
+  def activities(**options)
+    @provider.list_project_activities(
+      project_id: 1, start_date: Date.new(2000, 1, 1), end_date: Date.new(2100, 1, 1), limit: 1000, **options
+    ).value[:activities]
+  end
+
+  def assert_event_url(expected, event_type, id)
+    activity = activities.find { |a| a[:event_type] == event_type && a[:id] == id }
+
+    assert_not_nil activity, "#{event_type} #{id} is not listed"
+    assert_equal expected, activity[:event_url]
+  end
+
+  context "event_url of list_project_activities" do
+    {
+      [ "issue", 1 ] => "/issues/1",
+      [ "issue-note", 2 ] => "/issues/1#change-2",
+      [ "changeset", 100 ] => "/projects/ecookbook/repository/10/revisions/1",
+      [ "news", 1 ] => "/news/1",
+      [ "document", 1 ] => "/documents/1",
+      [ "attachment", 2 ] => "/attachments/2/document.txt",
+      [ "wiki-page", 1 ] => "/projects/ecookbook/wiki/CookBook_documentation/1",
+      [ "message", 1 ] => "/boards/1/topics/1",
+      [ "reply", 2 ] => "/boards/1/topics/1?r=2#message-2",
+      [ "time-entry", 1 ] => "/projects/ecookbook/time_entries?issue_id=1"
+    }.each do |(event_type, id), expected|
+      should "be the activity page path for #{event_type}" do
+        assert_event_url expected, event_type, id
+      end
+    end
+
+    should "omit issue_id for a time entry without an issue" do
+      entry = TimeEntry.create!(project: Project.find(1), user: User.find(1), activity: TimeEntryActivity.first,
+                                hours: 1.0, spent_on: Date.current)
+
+      assert_event_url "/projects/ecookbook/time_entries", "time-entry", entry.id
+    end
+
+    should "be a String for every activity" do
+      list = activities
+
+      assert_not_empty list
+      list.each { |a| assert_kind_of String, a[:event_url], "#{a[:event_type]} #{a[:id]}" }
+    end
+
+    should "not carry record columns into the result" do
+      project_description = Project.find(1).description
+      issue_description = Issue.find(1).description
+      list = activities(event_types: [ "time_entries", "changesets", "wiki_edits" ])
+      types = list.map { |a| a[:event_type] }
+
+      assert_predicate project_description, :present?
+      assert_predicate issue_description, :present?
+      [ "time-entry", "changeset", "wiki-page" ].each { |type| assert_includes types, type }
+      json = list.to_json
+
+      assert_not_includes json, project_description
+      assert_not_includes json, issue_description
+    end
+  end
+
+  context "activity_event_path" do
+    should "return a String event_url as is" do
+      assert_equal "/custom/path", @provider.activity_event_path(FakeEvent.new(7, "/custom/path"))
+    end
+
+    [ nil, 123 ].each do |value|
+      should "raise ArgumentError for #{value.inspect}" do
+        error = assert_raises(ArgumentError) { @provider.activity_event_path(FakeEvent.new(7, value)) }
+
+        assert_includes error.message, "7"
+        assert_includes error.message, value.class.name
+      end
+    end
+
+    should "raise when no route matches the Hash" do
+      event = FakeEvent.new(7, { controller: "nonexistent", action: "x" })
+
+      assert_raises(ActionController::UrlGenerationError) { @provider.activity_event_path(event) }
+    end
   end
 end

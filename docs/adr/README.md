@@ -134,3 +134,4 @@ Briefly describe alternatives that were rejected and why.
 | [079](./079-issue-write-tools-authorization.md) | Authorize issue creation and update by field, and hide issues the user cannot see | Accepted |
 | [080](./080-user-tools-argument-allowlist-and-visibility.md) | Check every user tool argument, build SQL from constants, and return only visible users | Accepted |
 | [081](./081-deny-ai-helper-permissions-to-anonymous-user.md) | Deny every AI Helper permission to the anonymous user | Accepted |
+| [082](./082-activity-event-url-relative-path.md) | Return activity event_url as a path relative to the Redmine root | Accepted |

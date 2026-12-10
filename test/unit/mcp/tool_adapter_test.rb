@@ -3,8 +3,12 @@
 require File.expand_path("../../../test_helper", __FILE__)
 require "redmine_ai_helper/base_tools"
 require "redmine_ai_helper/mcp/tool_adapter"
+require "redmine_ai_helper/tools/project_tools"
 
 class MCPToolAdapterTest < ActiveSupport::TestCase
+  fixtures :projects, :enabled_modules, :users, :trackers, :projects_trackers, :issues, :issue_statuses,
+           :enumerations, :time_entries
+
   def setup
     @simple_tools_class = Class.new(RedmineAiHelper::BaseTools) do
       define_function :search_widgets, description: "Search for widgets by name" do
@@ -136,6 +140,29 @@ class MCPToolAdapterTest < ActiveSupport::TestCase
         assert_equal true, result[:isError]
         assert_equal "Permission denied", result[:content].first[:text]
       end
+    end
+  end
+
+  context "list_project_activities through the MCP entry point" do
+    setup do
+      EnabledModule.create!(project_id: 1, name: "ai_helper")
+      User.current = User.find(1)
+    end
+
+    teardown do
+      User.current = nil
+    end
+
+    should "return the time entry event_url as a path" do
+      klass = RedmineAiHelper::Tools::ProjectTools.tool_classes.find { |c| c.new.name.end_with?("list_project_activities") }
+      result = RedmineAiHelper::Mcp::ToolAdapter.call_ruby_tool(
+        klass, { project_id: 1, event_types: [ "time_entries" ], start_date: "2007-01-01", end_date: "2008-01-01" }
+      )
+
+      assert_equal false, result[:isError], result[:content][0][:text]
+      list = JSON.parse(result[:content][0][:text])["value"]["activities"]
+
+      assert_equal "/projects/ecookbook/time_entries?issue_id=1", list.find { |a| a["id"] == 1 }["event_url"]
     end
   end
 end
