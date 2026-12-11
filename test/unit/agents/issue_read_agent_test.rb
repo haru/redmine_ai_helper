@@ -173,6 +173,20 @@ class RedmineAiHelper::Agents::IssueReadAgentTest < ActiveSupport::TestCase
         assert_equal golden, @captured_prompt
       end
 
+      should "include journals in chronological order with an id tie-break" do
+        early = Time.utc(2026, 1, 17, 9)
+        late = early + 1.hour
+        notes = [ "fixture journal first", "fixture journal second", "fixture journal last" ]
+
+        Journal.create!(journalized: @issue, user: @user, notes: notes.last, created_on: late)
+        Journal.create!(journalized: @issue, user: @user, notes: notes.first, created_on: early)
+        Journal.create!(journalized: @issue, user: @user, notes: notes.second, created_on: early)
+
+        @agent.issue_summary(issue: @issue.reload)
+
+        assert_equal notes, @captured_prompt.scan(/fixture journal (?:first|second|last)/)
+      end
+
       should "not create a project settings row when none exists (read-only summary path)" do
         AiHelperProjectSetting.where(project_id: @issue.project_id).delete_all
 
