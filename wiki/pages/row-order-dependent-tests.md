@@ -60,7 +60,15 @@ snapshot test failed under the pragma for this reason. Tracked in issue #597
 vector data creation and the similar-issue query — was fixed the same way
 (issue #599, S077). Both now use the order of
 `Issue#visible_journals_with_index`, and the whole-suite check under the pragma
-was run for #599 (tasks T014, S077). See
+was run for #599 (tasks T014, S077).
+
+The other readers of `issue.journals` in the plugin were checked for #599 and
+left unchanged because their result does not depend on row order:
+`IssueReadAgent#select_note_candidates` sorts by `[created_on, id]` itself,
+`ProjectMetricsCalculator` only counts or aggregates status changes, and
+`ProjectTools` only preloads `journals` (S077). Vector data that already exists
+is not rebuilt automatically; an administrator who wants the new order runs
+`vector:destroy`, then `vector:generate` / `vector:regist` (S077). See
 [Issue AI Features](./issue-ai-features.md).
 
 ## Related
