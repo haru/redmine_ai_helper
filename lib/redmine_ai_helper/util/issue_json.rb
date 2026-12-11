@@ -17,7 +17,7 @@ module RedmineAiHelper
           children: issue.children.filter { |c| c.visible? }.map { |c| format_issue_child(c) },
           parent: format_issue_parent(issue),
           relations: issue.relations.filter { |r| r.visible? }.map { |r| format_issue_relation(issue, r) },
-          journals: issue.journals.filter { |j| j.visible? }.map { |j| format_issue_journal(j) },
+          journals: issue.journals.reorder(:created_on, :id).filter { |j| j.visible? }.map { |j| format_issue_journal(j) },
           revisions: issue.changesets.map { |c| { repository_id: c.repository_id, revision: c.revision, committed_on: c.committed_on } },
           custom_fields: format_issue_custom_fields(issue)
         )
