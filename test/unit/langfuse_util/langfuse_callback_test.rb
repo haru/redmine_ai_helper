@@ -211,6 +211,26 @@ class LangfuseCallbackTest < ActiveSupport::TestCase
     end
   end
 
+  context "max_tokens recorded from a real provider" do
+    { "a positive value" => [ 1024, 1024 ], "no value" => [ nil, nil ], "zero" => [ 0, nil ], "a negative value" => [ -5, nil ] }.each do |label, (stored, recorded)|
+      should "record #{recorded.inspect} for #{label}" do
+        profile = AiHelperModelProfile.create!(name: "lf", llm_type: "OpenAI", llm_model: "gpt-4o", access_key: "k")
+        profile.update_column(:max_tokens, stored)
+        provider = RedmineAiHelper::LlmProvider.provider_for_profile(profile)
+        mock_langfuse = create_mock_langfuse
+        generation = mock("generation")
+        generation.stubs(:finish)
+        mock_langfuse.current_span.expects(:create_generation).with { |args| args.fetch(:max_tokens) == recorded }.returns(generation)
+        user_msg = create_mock_message(role: :user, content: "q")
+        assistant_msg = create_mock_message(role: :assistant, content: "a")
+
+        chat_instance = CallbackCapture.new([ user_msg, assistant_msg ])
+        create_agent_with_langfuse(mock_langfuse).send(:setup_langfuse_callbacks, chat_instance, provider: provider)
+        chat_instance.fire_end_message(assistant_msg)
+      end
+    end
+  end
+
   private
 
   # Simple object that captures RubyLLM-style after_message callback

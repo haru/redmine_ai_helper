@@ -51,10 +51,17 @@ module RedmineAiHelper
         resolved_model_profile&.temperature
       end
 
-      # Get the max_tokens from the resolved model profile.
-      # @return [Integer, nil] max_tokens
+      # Get the output token cap from the resolved model profile.
+      # Values of 0 or less (saved before the model validated them) mean no cap
+      # and are logged.
+      # @return [Integer, nil] a positive integer, or nil when there is no cap
       def max_tokens
-        resolved_model_profile&.max_tokens
+        profile = resolved_model_profile
+        value = profile&.max_tokens
+        return value if value.nil? || value.positive?
+
+        ai_helper_logger.warn("Model profile id=#{profile.id} has max_tokens=#{value}; no output cap is set")
+        nil
       end
 
       # Create a RubyLLM::Chat instance via the memoized context.
@@ -66,12 +73,8 @@ module RedmineAiHelper
       # @return [RubyLLM::Chat]
       def create_chat(instructions: nil, tools: [], schema: nil)
         chat = context.chat(model: model_name)
-        apply_instructions(chat, instructions)
-        chat.with_tools(*tools) unless tools.empty?
-        chat.with_temperature(temperature) if temperature
         chat.with_schema(prepare_schema(schema)) if schema
-        apply_user_identifier(chat)
-        chat
+        configure_chat(chat, instructions: instructions, tools: tools)
       end
 
       # Adjust the native structured-output payload for the provider's API
@@ -124,6 +127,32 @@ module RedmineAiHelper
       end
 
       protected
+
+      # Applies the settings every provider shares to a new chat.
+      # @param chat [RubyLLM::Chat] the chat instance to configure
+      # @param instructions [String, Instructions, nil] system prompt
+      # @param tools [Array<Class>] tool classes to attach
+      # @return [RubyLLM::Chat] the same chat instance
+      def configure_chat(chat, instructions:, tools:)
+        apply_instructions(chat, instructions)
+        chat.with_tools(*tools) unless tools.empty?
+        chat.with_temperature(temperature) if temperature
+        apply_max_tokens(chat)
+        apply_user_identifier(chat)
+        chat
+      end
+
+      # Sets the profile's max_tokens as the output token cap of the chat.
+      # Nothing is set when there is no cap, because some models reject the
+      # field (Anthropic requests still carry RubyLLM's own max_tokens). The value is passed on as is, and RubyLLM names the request field
+      # for each provider.
+      # @param chat [RubyLLM::Chat] the chat instance to configure
+      # @return [RubyLLM::Chat] the same chat instance
+      def apply_max_tokens(chat)
+        cap = max_tokens
+        chat.with_max_output_tokens(cap) if cap
+        chat
+      end
 
       # Applies the system prompt to the chat as a single system message.
       # No cache markers are added, so providers with automatic caching

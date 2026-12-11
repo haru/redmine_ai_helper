@@ -78,6 +78,15 @@ const AiHelperModelProfile = (() => {
   }
 
   /**
+   * Remove surrounding whitespace from the max tokens field before its value is
+   * sent, because the server rejects it. Other fields are left as typed.
+   */
+  function trimMaxTokens() {
+    const input = document.getElementById('ai_helper_model_profile_max_tokens');
+    if (input) {input.value = input.value.trim();}
+  }
+
+  /**
    * Wire up the model profile form: LLM-type-driven field visibility,
    * autofill-prevention on sensitive fields, and the connection test button.
    */
@@ -134,6 +143,9 @@ const AiHelperModelProfile = (() => {
       }
     });
 
+    const profileForm = configContainer.closest('form');
+    if (profileForm) {profileForm.addEventListener('submit', trimMaxTokens);}
+
     // Connection test button
     const testConnectionBtn = document.getElementById('ai-helper-test-connection-btn');
     const testConnectionResult = document.getElementById('ai-helper-test-connection-result');
@@ -147,6 +159,7 @@ const AiHelperModelProfile = (() => {
         testConnectionResult.textContent = '';
         testConnectionResult.className = '';
 
+        trimMaxTokens();
         const form = testConnectionBtn.closest('form');
         const formData = new FormData(form);
         const idField = document.getElementById('id');

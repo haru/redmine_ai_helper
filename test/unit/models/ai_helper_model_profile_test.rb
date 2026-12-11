@@ -293,4 +293,50 @@ class AiHelperModelProfileTest < ActiveSupport::TestCase
 
     assert_in_delta(0.9, profile.temperature)
   end
+
+  def test_should_reject_max_tokens_that_are_not_positive_integers
+    [ *INVALID_MAX_TOKENS_INPUTS, " 1024 " ].each do |value|
+      profile = AiHelperModelProfile.new(@valid_attributes.merge(max_tokens: value))
+
+      assert_not profile.valid?, "#{value.inspect} should be invalid"
+      assert_predicate profile.errors[:max_tokens], :present?, value.inspect
+    end
+  end
+
+  def test_should_accept_blank_or_positive_integer_max_tokens
+    [ "", "   ", nil, "1024" ].each do |value|
+      profile = AiHelperModelProfile.new(@valid_attributes.merge(max_tokens: value))
+
+      assert profile.valid?, "#{value.inspect} should be valid: #{profile.errors.full_messages}"
+    end
+  end
+
+  def test_max_tokens_errors_reports_only_max_tokens_and_changes_nothing
+    profile = AiHelperModelProfile.new(llm_model: "gpt-5", temperature: 0.3, max_tokens: "0")
+
+    errors = profile.max_tokens_errors
+
+    assert_equal AiHelperModelProfile.new(max_tokens: "0").tap(&:valid?).errors.full_messages_for(:max_tokens), errors
+    assert_equal errors, profile.errors.full_messages
+    assert_in_delta(0.3, profile.temperature)
+  end
+
+  def test_max_tokens_errors_is_empty_for_a_valid_value
+    assert_empty AiHelperModelProfile.new(max_tokens: "1024").max_tokens_errors
+  end
+
+  # max_tokens_errors runs the validators directly, which ignores these options.
+  def test_max_tokens_validators_are_unconditional
+    AiHelperModelProfile.validators_on(:max_tokens).each do |validator|
+      assert_empty validator.options.keys & %i[if unless on], validator.class.name
+    end
+  end
+
+  def test_should_reject_resaving_a_stored_zero_max_tokens
+    profile = AiHelperModelProfile.create!(@valid_attributes)
+    profile.update_column(:max_tokens, 0)
+
+    assert_not profile.reload.save
+    assert_predicate profile.errors[:max_tokens], :present?
+  end
 end

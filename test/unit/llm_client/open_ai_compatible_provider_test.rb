@@ -31,6 +31,19 @@ class RedmineAiHelper::LlmClient::OpenAiCompatibleProviderTest < ActiveSupport::
       assert_instance_of RubyLLM::Context, @provider.context
     end
 
+    should "put max_tokens of the profile into the request payload" do
+      @compatible_profile.update!(llm_model: "qwen3:8b", max_tokens: 1024)
+      payload = payload_for_chat(@provider.create_chat)
+
+      assert_equal 1024, payload[:max_output_tokens]
+    end
+
+    should "put no output cap into the payload of qwen3:8b without max_tokens" do
+      @compatible_profile.update!(llm_model: "qwen3:8b", max_tokens: nil)
+
+      assert_no_output_cap payload_for_chat(@provider.create_chat)
+    end
+
     should "memoize the context" do
       context1 = @provider.context
       context2 = @provider.context
@@ -62,16 +75,9 @@ class RedmineAiHelper::LlmClient::OpenAiCompatibleProviderTest < ActiveSupport::
     end
 
     should "create chat with provider and assume_model_exists options" do
-      mock_context = mock("RubyLLM::Context")
-      mock_chat = mock("RubyLLM::Chat")
+      mock_chat = stub_provider_chat(@provider, model: @compatible_profile.llm_model, provider: :openai, assume_model_exists: true)
       mock_chat.expects(:with_instructions).with("Test prompt")
       mock_chat.expects(:with_temperature).with(@compatible_profile.temperature)
-      mock_context.expects(:chat).with(
-        model: @compatible_profile.llm_model,
-        provider: :openai,
-        assume_model_exists: true
-      ).returns(mock_chat)
-      @provider.expects(:build_context).returns(mock_context)
 
       chat = @provider.create_chat(instructions: "Test prompt")
 
@@ -79,32 +85,18 @@ class RedmineAiHelper::LlmClient::OpenAiCompatibleProviderTest < ActiveSupport::
     end
 
     should "create chat without instructions when nil" do
-      mock_context = mock("RubyLLM::Context")
-      mock_chat = mock("RubyLLM::Chat")
+      mock_chat = stub_provider_chat(@provider, model: @compatible_profile.llm_model, provider: :openai, assume_model_exists: true)
       mock_chat.expects(:with_instructions).never
       mock_chat.expects(:with_temperature).with(@compatible_profile.temperature)
-      mock_context.expects(:chat).with(
-        model: @compatible_profile.llm_model,
-        provider: :openai,
-        assume_model_exists: true
-      ).returns(mock_chat)
-      @provider.expects(:build_context).returns(mock_context)
 
       @provider.create_chat
     end
 
     should "create chat with tools" do
-      mock_context = mock("RubyLLM::Context")
       tool_class = mock("ToolClass")
-      mock_chat = mock("RubyLLM::Chat")
+      mock_chat = stub_provider_chat(@provider, model: @compatible_profile.llm_model, provider: :openai, assume_model_exists: true)
       mock_chat.expects(:with_tools).with(tool_class)
       mock_chat.expects(:with_temperature).with(@compatible_profile.temperature)
-      mock_context.expects(:chat).with(
-        model: @compatible_profile.llm_model,
-        provider: :openai,
-        assume_model_exists: true
-      ).returns(mock_chat)
-      @provider.expects(:build_context).returns(mock_context)
 
       @provider.create_chat(tools: [ tool_class ])
     end
@@ -124,15 +116,8 @@ class RedmineAiHelper::LlmClient::OpenAiCompatibleProviderTest < ActiveSupport::
       should "not call with_temperature when temperature is nil (FR-003)" do
         assert_nil @provider.temperature
 
-        mock_context = mock("RubyLLM::Context")
-        mock_chat = mock("RubyLLM::Chat")
+        mock_chat = stub_provider_chat(@provider, model: @compatible_profile.llm_model, provider: :openai, assume_model_exists: true)
         mock_chat.expects(:with_temperature).never
-        mock_context.expects(:chat).with(
-          model: @compatible_profile.llm_model,
-          provider: :openai,
-          assume_model_exists: true
-        ).returns(mock_chat)
-        @provider.expects(:build_context).returns(mock_context)
 
         chat = @provider.create_chat
 
@@ -154,18 +139,10 @@ class RedmineAiHelper::LlmClient::OpenAiCompatibleProviderTest < ActiveSupport::
         @setting.send_user_id_enabled = true
         @setting.save!
 
-        mock_context = mock("RubyLLM::Context")
-        mock_chat = mock("RubyLLM::Chat")
+        mock_chat = stub_provider_chat(@provider, model: @compatible_profile.llm_model, provider: :openai, assume_model_exists: true)
         mock_chat.expects(:with_instructions).never
         mock_chat.expects(:with_temperature).with(@compatible_profile.temperature)
         mock_chat.expects(:with_provider_options).with(safety_identifier: User.current.id.to_s).once
-
-        mock_context.expects(:chat).with(
-          model: @compatible_profile.llm_model,
-          provider: :openai,
-          assume_model_exists: true
-        ).returns(mock_chat)
-        @provider.expects(:build_context).returns(mock_context)
 
         @provider.create_chat
       end
@@ -174,18 +151,10 @@ class RedmineAiHelper::LlmClient::OpenAiCompatibleProviderTest < ActiveSupport::
         @setting.send_user_id_enabled = false
         @setting.save!
 
-        mock_context = mock("RubyLLM::Context")
-        mock_chat = mock("RubyLLM::Chat")
+        mock_chat = stub_provider_chat(@provider, model: @compatible_profile.llm_model, provider: :openai, assume_model_exists: true)
         mock_chat.expects(:with_instructions).never
         mock_chat.expects(:with_temperature).with(@compatible_profile.temperature)
         mock_chat.expects(:with_provider_options).never
-
-        mock_context.expects(:chat).with(
-          model: @compatible_profile.llm_model,
-          provider: :openai,
-          assume_model_exists: true
-        ).returns(mock_chat)
-        @provider.expects(:build_context).returns(mock_context)
 
         @provider.create_chat
       end

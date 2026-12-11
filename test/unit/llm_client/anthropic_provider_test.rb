@@ -6,21 +6,6 @@ require "redmine_ai_helper/agents/project_agent"
 class RedmineAiHelper::LlmClient::AnthropicProviderTest < ActiveSupport::TestCase
   fixtures :projects, :users
 
-  # Renders the request payload the Anthropic protocol would send for the chat.
-  # Calls RubyLLM internals (protocol_for / render_payload) on purpose, to check
-  # the actual wire format; update this helper when upgrading RubyLLM.
-  def payload_for_chat(chat)
-    chat.provider.protocol_for(chat.model).new(chat.provider, chat.model).send(
-      :render_payload,
-      chat.messages,
-      tools: chat.tools,
-      temperature: chat.temperature,
-      model: chat.model,
-      caching: chat.caching,
-      schema: chat.schema
-    )
-  end
-
   context "AnthropicProvider" do
     setup do
       @setting = AiHelperSetting.find_or_create
@@ -115,6 +100,20 @@ class RedmineAiHelper::LlmClient::AnthropicProviderTest < ActiveSupport::TestCas
       chat = @provider.create_chat(instructions: "Test prompt")
 
       assert_equal mock_chat, chat
+    end
+
+    should "put max_tokens of the profile into the request payload" do
+      @anthropic_profile.update!(max_tokens: 1024)
+      payload = payload_for_chat(@provider.create_chat)
+
+      assert_equal 1024, payload[:max_tokens]
+    end
+
+    should "leave max_tokens to RubyLLM's default without a profile value" do
+      chat = @provider.create_chat
+
+      assert_nil chat.max_output_tokens
+      assert_equal chat.model.max_output_tokens, payload_for_chat(chat)[:max_tokens]
     end
 
     context "supports_user_identifier?" do

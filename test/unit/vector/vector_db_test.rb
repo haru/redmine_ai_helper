@@ -150,7 +150,7 @@ class RedmineAiHelper::Vector::VectorDbTest < ActiveSupport::TestCase
           access_key: "vec_key",
           temperature: 0.0,
           base_uri: "https://api.openai.com",
-          max_tokens: 0,
+          max_tokens: nil,
           llm_type: "OpenAI"
         )
       end

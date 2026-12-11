@@ -101,6 +101,26 @@ class RedmineAiHelper::LlmClient::OpenAiProviderTest < ActiveSupport::TestCase
       profile.destroy
     end
 
+    should "put max_tokens of the profile into the request payload" do
+      profile = AiHelperModelProfile.create!(
+        name: "OpenAI Capped Profile", llm_type: "OpenAI", llm_model: "gpt-4o-mini",
+        access_key: "test_key", max_tokens: 1024
+      )
+      provider = RedmineAiHelper::LlmClient::OpenAiProvider.new(model_profile: profile)
+      payload = payload_for_chat(provider.create_chat)
+
+      assert_equal 1024, payload[:max_output_tokens]
+    end
+
+    should "put no output cap into the request payload without max_tokens" do
+      profile = AiHelperModelProfile.create!(
+        name: "OpenAI Uncapped Profile", llm_type: "OpenAI", llm_model: "gpt-4o-mini", access_key: "test_key"
+      )
+      provider = RedmineAiHelper::LlmClient::OpenAiProvider.new(model_profile: profile)
+
+      assert_no_output_cap payload_for_chat(provider.create_chat)
+    end
+
     context "auto-fetch integration" do
       setup do
         @unregistered_model_id = "gpt-unregistered-test-999"

@@ -211,18 +211,87 @@ class AiHelperModelProfilesControllerTest < ActionController::TestCase
     assert_equal true, json["success"]
   end
 
+  context "max_tokens validation" do
+    setup do
+      @params = { llm_type: "OpenAI", llm_model: "gpt-3.5-turbo", access_key: "real_key" }
+    end
+
+    should "not create a profile with a non-numeric max_tokens" do
+      assert_no_difference("AiHelperModelProfile.count") do
+        post :create, params: { ai_helper_model_profile: @params.merge(name: "Bad", max_tokens: "abc") }
+      end
+      assert_template :new
+    end
+
+    should "not update a profile that keeps a stored zero max_tokens" do
+      @model_profile.update_column(:max_tokens, 0)
+
+      post :update, params: { id: @model_profile.id, ai_helper_model_profile: { max_tokens: "0" } }
+
+      assert_template :edit
+    end
+
+    { "blank" => [ "", nil ], "a positive integer" => [ "1024", 1024 ] }.each do |label, (submitted, saved)|
+      should "repair a stored zero max_tokens with #{label}" do
+        @model_profile.update_column(:max_tokens, 0)
+
+        post :update, params: { id: @model_profile.id, ai_helper_model_profile: { max_tokens: submitted } }
+
+        assert_response :redirect
+        stored = @model_profile.reload.max_tokens
+        saved.nil? ? assert_nil(stored) : assert_equal(saved, stored)
+      end
+    end
+
+    should "not copy a profile with a stored zero max_tokens" do
+      @model_profile.update_column(:max_tokens, 0)
+
+      assert_no_difference("AiHelperModelProfile.count") do
+        post :copy, params: { id: @model_profile.id, name: "Copied" }
+      end
+
+      assert_response :unprocessable_entity
+      expected = AiHelperModelProfile.new(max_tokens: "0").tap(&:valid?).errors.full_messages_for(:max_tokens)
+      assert_equal expected, JSON.parse(response.body)["errors"]
+    end
+
+    INVALID_MAX_TOKENS_INPUTS.each do |value|
+      should "fail the connection test without calling the LLM for #{value.inspect}" do
+        RedmineAiHelper::LlmProvider.expects(:provider_for_profile).never
+        saved = AiHelperModelProfile.new(@params.merge(name: "Save attempt", max_tokens: value))
+        assert_not saved.save
+
+        post :test_connection, params: { ai_helper_model_profile: @params.merge(max_tokens: value) }
+
+        assert_response :unprocessable_entity
+        json = JSON.parse(response.body)
+        assert_equal false, json["success"]
+        assert_equal saved.errors.full_messages_for(:max_tokens).join(", "), json["error"]
+      end
+    end
+
+    should "run the connection test without a cap for a blank max_tokens" do
+      tested = capture_tested_profile
+
+      post :test_connection, params: { ai_helper_model_profile: @params.merge(max_tokens: "") }
+
+      assert_response :success
+      assert_nil tested.first.max_tokens
+    end
+
+    should "run the connection test with a positive max_tokens" do
+      tested = capture_tested_profile
+
+      post :test_connection, params: { ai_helper_model_profile: @params.merge(max_tokens: "1024") }
+
+      assert_response :success
+      assert_equal 1024, tested.first.max_tokens
+    end
+  end
+
   context "test_connection with optional temperature" do
     should "not fill in temperature when it is blank (FR-004)" do
-      submitted_profile = nil
-      provider_mock = mock("provider")
-      chat_mock = mock("chat")
-      chat_mock.expects(:with_temperature).never
-      chat_mock.expects(:ask).with("hi").returns(mock("message"))
-      provider_mock.expects(:create_chat).returns(chat_mock)
-      RedmineAiHelper::LlmProvider.expects(:provider_for_profile).with do |profile|
-        submitted_profile = profile
-        true
-      end.returns(provider_mock)
+      tested = capture_tested_profile(forbid: :with_temperature)
 
       post :test_connection, params: {
         ai_helper_model_profile: {
@@ -237,20 +306,12 @@ class AiHelperModelProfilesControllerTest < ActionController::TestCase
       json = JSON.parse(response.body)
 
       assert_equal true, json["success"]
-      assert_not_nil submitted_profile
-      assert_nil submitted_profile.temperature
+      assert_equal 1, tested.size
+      assert_nil tested.first.temperature
     end
 
     should "use the submitted temperature when it is present" do
-      submitted_profile = nil
-      provider_mock = mock("provider")
-      chat_mock = mock("chat")
-      chat_mock.expects(:ask).with("hi").returns(mock("message"))
-      provider_mock.expects(:create_chat).returns(chat_mock)
-      RedmineAiHelper::LlmProvider.expects(:provider_for_profile).with do |profile|
-        submitted_profile = profile
-        true
-      end.returns(provider_mock)
+      tested = capture_tested_profile
 
       post :test_connection, params: {
         ai_helper_model_profile: {
@@ -265,7 +326,7 @@ class AiHelperModelProfilesControllerTest < ActionController::TestCase
       json = JSON.parse(response.body)
 
       assert_equal true, json["success"]
-      assert_in_delta(0.7, submitted_profile.temperature)
+      assert_in_delta(0.7, tested.first.temperature)
     end
   end
 
@@ -512,19 +573,11 @@ class AiHelperModelProfilesControllerTest < ActionController::TestCase
     end
 
     should "build the test connection profile from the submitted value" do
-      submitted_profile = nil
-      chat_mock = mock("chat")
-      chat_mock.expects(:ask).with("hi").returns(mock("message"))
-      provider_mock = mock("provider")
-      provider_mock.expects(:create_chat).returns(chat_mock)
-      RedmineAiHelper::LlmProvider.expects(:provider_for_profile).with do |profile|
-        submitted_profile = profile
-        true
-      end.returns(provider_mock)
+      tested = capture_tested_profile
 
       post :test_connection, params: { ai_helper_model_profile: { llm_type: "Anthropic", llm_model: "claude", access_key: "k", prompt_caching_enabled: "0" } }
 
-      assert_equal false, submitted_profile.prompt_caching_enabled
+      assert_equal false, tested.first.prompt_caching_enabled
     end
   end
 
@@ -592,5 +645,24 @@ class AiHelperModelProfilesControllerTest < ActionController::TestCase
 
     assert_equal false, json["success"]
     assert_predicate json["error"], :present?
+  end
+
+  private
+
+  # Stubs the provider used by the connection test.
+  # @param forbid [Symbol, nil] a chat method that must not be called
+  # @return [Array<AiHelperModelProfile>] receives the profile built from the form
+  def capture_tested_profile(forbid: nil)
+    tested = []
+    chat = mock("chat")
+    chat.expects(forbid).never if forbid
+    chat.expects(:ask).with("hi").returns(mock("message"))
+    provider = mock("provider")
+    provider.expects(:create_chat).returns(chat)
+    RedmineAiHelper::LlmProvider.expects(:provider_for_profile).with do |profile|
+      tested << profile
+      true
+    end.returns(provider)
+    tested
   end
 end

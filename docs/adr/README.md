@@ -135,3 +135,4 @@ Briefly describe alternatives that were rejected and why.
 | [080](./080-user-tools-argument-allowlist-and-visibility.md) | Check every user tool argument, build SQL from constants, and return only visible users | Accepted |
 | [081](./081-deny-ai-helper-permissions-to-anonymous-user.md) | Deny every AI Helper permission to the anonymous user | Accepted |
 | [082](./082-activity-event-url-relative-path.md) | Return activity event_url as a path on the Redmine host | Accepted |
+| [083](./083-send-profile-max-tokens-only-when-positive.md) | Send the model profile's max_tokens only when it is a positive integer | Accepted |

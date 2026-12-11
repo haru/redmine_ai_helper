@@ -48,6 +48,9 @@ if defined?(Rails::TestUnitReporter) && Rails::TestUnitReporter.respond_to?(:exe
   end
 end
 
+# max_tokens form inputs that both saving a profile and the connection test reject.
+INVALID_MAX_TOKENS_INPUTS = [ "0", "-5", "1.9", "abc", "12abc" ].freeze
+
 # Assertions shared by the LLM provider tests.
 module ProviderTestAssertions
   # Asserts that the provider sends a split system prompt as one system message
@@ -64,6 +67,58 @@ module ProviderTestAssertions
   end
 end
 ActiveSupport.on_load(:active_support_test_case) { include ProviderTestAssertions }
+
+# Stubs the chat creation of a provider for the provider tests.
+module ProviderChatStubHelper
+  # Makes the provider build a context that returns a mock chat.
+  # @param provider [RedmineAiHelper::LlmClient::BaseProvider] the provider under test
+  # @param chat_args [Hash] the arguments context.chat must receive
+  # @return [Mocha::Mock] the mock chat
+  def stub_provider_chat(provider, **chat_args)
+    chat = mock("RubyLLM::Chat")
+    context = mock("RubyLLM::Context")
+    context.expects(:chat).with(**chat_args).returns(chat)
+    provider.expects(:build_context).returns(context)
+    chat
+  end
+end
+ActiveSupport.on_load(:active_support_test_case) { include ProviderChatStubHelper }
+
+# Renders LLM request payloads for the provider tests.
+module ProviderPayloadHelper
+  # Renders the request payload the chat's protocol would send.
+  # Calls RubyLLM internals (protocol_for / render_payload) on purpose, to check
+  # the actual wire format; update this helper when upgrading RubyLLM.
+  # @param chat [RubyLLM::Chat] the configured chat
+  # @return [Hash] the request payload
+  def payload_for_chat(chat)
+    chat.provider.protocol_for(chat.model).new(chat.provider, chat.model).send(
+      :render_payload,
+      chat.messages,
+      tools: chat.tools,
+      temperature: chat.temperature,
+      model: chat.model,
+      caching: chat.caching,
+      schema: chat.schema,
+      max_output_tokens: chat.max_output_tokens
+    )
+  end
+
+  # Asserts that the payload carries no output token cap under any of the names
+  # RubyLLM uses, including Gemini's nested generationConfig.
+  # @param payload [Hash] a payload from #payload_for_chat
+  def assert_no_output_cap(payload)
+    assert_kind_of Hash, payload
+    assert_predicate payload, :present?, "expected a rendered payload"
+    [ payload, payload[:generationConfig] || payload["generationConfig"] || {} ].each do |hash|
+      %w[max_tokens max_completion_tokens max_output_tokens maxOutputTokens].each do |field|
+        assert_not hash.key?(field.to_sym), "unexpected #{field}"
+        assert_not hash.key?(field), "unexpected #{field}"
+      end
+    end
+  end
+end
+ActiveSupport.on_load(:active_support_test_case) { include ProviderPayloadHelper }
 
 # Assertions for tools that return a user-caused failure as { error: message }.
 module ToolResultAssertions
