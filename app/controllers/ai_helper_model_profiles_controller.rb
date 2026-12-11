@@ -79,6 +79,12 @@ class AiHelperModelProfilesController < ApplicationController
       return
     end
 
+    max_tokens_errors = temp_profile.max_tokens_errors
+    if max_tokens_errors.any?
+      render json: { success: false, error: max_tokens_errors.join(", ") }, status: :unprocessable_content
+      return
+    end
+
     provider = RedmineAiHelper::LlmProvider.provider_for_profile(temp_profile)
     chat = provider.create_chat
     chat.ask("hi")

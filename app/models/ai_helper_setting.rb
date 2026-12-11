@@ -135,14 +135,6 @@ class AiHelperSetting < ApplicationRecord
     model_profile
   end
 
-  # Get the maximum tokens from the model profile
-  # @return [Integer, nil] The maximum tokens or nil if not configured
-  def max_tokens
-    return nil unless model_profile&.max_tokens
-    return nil if model_profile.max_tokens <= 0
-    model_profile.max_tokens
-  end
-
   # Project statuses eligible for vector registration when all_projects_scope is on.
   # Archived projects are out of scope per spec (FR-016) and projects queued for
   # deletion (STATUS_SCHEDULED_FOR_DELETION) are excluded too: Project.visible_condition

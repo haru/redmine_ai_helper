@@ -23,11 +23,7 @@ module RedmineAiHelper
           provider: :azure,
           assume_model_exists: true
         )
-        apply_instructions(chat, instructions)
-        chat.with_tools(*tools) unless tools.empty?
-        chat.with_temperature(temperature) if temperature
-        apply_user_identifier(chat)
-        chat
+        configure_chat(chat, instructions: instructions, tools: tools)
       end
 
       protected

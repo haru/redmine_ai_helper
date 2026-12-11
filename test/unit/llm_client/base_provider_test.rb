@@ -136,11 +136,8 @@ class RedmineAiHelper::LlmClient::BaseProviderTest < ActiveSupport::TestCase
         should "not call with_temperature when profile temperature is nil (FR-003)" do
           assert_nil @nil_provider.temperature
 
-          mock_context = mock("RubyLLM::Context")
-          mock_chat = mock("RubyLLM::Chat")
+          mock_chat = stub_provider_chat(@nil_provider, model: @nil_temp_profile.llm_model)
           mock_chat.expects(:with_temperature).never
-          mock_context.expects(:chat).with(model: @nil_temp_profile.llm_model).returns(mock_chat)
-          @nil_provider.expects(:build_context).returns(mock_context)
 
           chat = @nil_provider.create_chat
 
@@ -149,13 +146,9 @@ class RedmineAiHelper::LlmClient::BaseProviderTest < ActiveSupport::TestCase
       end
 
       should "return a RubyLLM::Chat instance with instructions" do
-        mock_context = mock("RubyLLM::Context")
-        mock_chat = mock("RubyLLM::Chat")
+        mock_chat = stub_provider_chat(@provider, model: @setting.model_profile.llm_model)
         mock_chat.expects(:with_instructions).with("Test instructions")
         mock_chat.expects(:with_temperature).with(@setting.model_profile.temperature)
-
-        mock_context.expects(:chat).with(model: @setting.model_profile.llm_model).returns(mock_chat)
-        @provider.expects(:build_context).returns(mock_context)
 
         chat = @provider.create_chat(instructions: "Test instructions")
 
@@ -163,39 +156,27 @@ class RedmineAiHelper::LlmClient::BaseProviderTest < ActiveSupport::TestCase
       end
 
       should "not call with_instructions when instructions is nil" do
-        mock_context = mock("RubyLLM::Context")
-        mock_chat = mock("RubyLLM::Chat")
+        mock_chat = stub_provider_chat(@provider, model: @setting.model_profile.llm_model)
         mock_chat.expects(:with_instructions).never
         mock_chat.expects(:with_temperature).with(@setting.model_profile.temperature)
-
-        mock_context.expects(:chat).with(model: @setting.model_profile.llm_model).returns(mock_chat)
-        @provider.expects(:build_context).returns(mock_context)
 
         @provider.create_chat
       end
 
       should "call with_tools when tools are provided" do
-        mock_context = mock("RubyLLM::Context")
         tool_class1 = mock("ToolClass1")
         tool_class2 = mock("ToolClass2")
-        mock_chat = mock("RubyLLM::Chat")
+        mock_chat = stub_provider_chat(@provider, model: @setting.model_profile.llm_model)
         mock_chat.expects(:with_tools).with(tool_class1, tool_class2)
         mock_chat.expects(:with_temperature).with(@setting.model_profile.temperature)
-
-        mock_context.expects(:chat).with(model: @setting.model_profile.llm_model).returns(mock_chat)
-        @provider.expects(:build_context).returns(mock_context)
 
         @provider.create_chat(tools: [ tool_class1, tool_class2 ])
       end
 
       should "not call with_tools when tools is empty" do
-        mock_context = mock("RubyLLM::Context")
-        mock_chat = mock("RubyLLM::Chat")
+        mock_chat = stub_provider_chat(@provider, model: @setting.model_profile.llm_model)
         mock_chat.expects(:with_tools).never
         mock_chat.expects(:with_temperature).with(@setting.model_profile.temperature)
-
-        mock_context.expects(:chat).with(model: @setting.model_profile.llm_model).returns(mock_chat)
-        @provider.expects(:build_context).returns(mock_context)
 
         @provider.create_chat(tools: [])
       end
@@ -217,6 +198,43 @@ class RedmineAiHelper::LlmClient::BaseProviderTest < ActiveSupport::TestCase
         @provider.create_chat
       end
 
+      should "set the profile's max_tokens as the output cap of the chat" do
+        provider, profile = capped_provider(1024)
+        provider.expects(:ai_helper_logger).never
+        mock_chat = stub_provider_chat(provider, model: profile.llm_model)
+        mock_chat.expects(:with_max_output_tokens).with(1024).once
+
+        assert_equal mock_chat, provider.create_chat
+      end
+
+      { "nil" => nil, "zero" => 0, "negative" => -5 }.each do |label, stored|
+        should "set no output cap when the stored max_tokens is #{label}" do
+          provider, profile = capped_provider(stored)
+          logger = mock("logger")
+          if stored
+            logger.expects(:warn).with { |message| message.include?("id=#{profile.id}") }.at_least_once
+          else
+            logger.expects(:warn).never
+          end
+          provider.stubs(:ai_helper_logger).returns(logger)
+          mock_chat = stub_provider_chat(provider, model: profile.llm_model)
+          mock_chat.expects(:with_max_output_tokens).never
+
+          assert_nil provider.max_tokens
+          provider.create_chat
+        end
+      end
+
+      should "apply both the schema and the output cap" do
+        provider, profile = capped_provider(1024)
+        schema_payload = { name: "response", schema: { "type" => "object" }, strict: false }
+        mock_chat = stub_provider_chat(provider, model: profile.llm_model)
+        mock_chat.expects(:with_schema).with(schema_payload).once
+        mock_chat.expects(:with_max_output_tokens).with(1024).once
+
+        provider.create_chat(schema: schema_payload)
+      end
+
       context "with apply_user_identifier" do
         setup do
           @original_send_user_id = @setting.send_user_id_enabled
@@ -231,14 +249,10 @@ class RedmineAiHelper::LlmClient::BaseProviderTest < ActiveSupport::TestCase
           @setting.send_user_id_enabled = true
           @setting.save!
 
-          mock_context = mock("RubyLLM::Context")
-          mock_chat = mock("RubyLLM::Chat")
+          mock_chat = stub_provider_chat(@provider, model: @setting.model_profile.llm_model)
           mock_chat.expects(:with_instructions).never
           mock_chat.expects(:with_temperature).with(@setting.model_profile.temperature)
           mock_chat.expects(:with_provider_options).with(safety_identifier: User.current.id.to_s).once
-
-          mock_context.expects(:chat).with(model: @setting.model_profile.llm_model).returns(mock_chat)
-          @provider.expects(:build_context).returns(mock_context)
 
           @provider.create_chat
         end
@@ -247,14 +261,10 @@ class RedmineAiHelper::LlmClient::BaseProviderTest < ActiveSupport::TestCase
           @setting.send_user_id_enabled = false
           @setting.save!
 
-          mock_context = mock("RubyLLM::Context")
-          mock_chat = mock("RubyLLM::Chat")
+          mock_chat = stub_provider_chat(@provider, model: @setting.model_profile.llm_model)
           mock_chat.expects(:with_instructions).never
           mock_chat.expects(:with_temperature).with(@setting.model_profile.temperature)
           mock_chat.expects(:with_provider_options).never
-
-          mock_context.expects(:chat).with(model: @setting.model_profile.llm_model).returns(mock_chat)
-          @provider.expects(:build_context).returns(mock_context)
 
           @provider.create_chat
         end
@@ -593,14 +603,10 @@ class RedmineAiHelper::LlmClient::BaseProviderTest < ActiveSupport::TestCase
 
     context "create_chat with schema" do
       should "apply with_schema when schema is provided" do
-        mock_context = mock("RubyLLM::Context")
-        mock_chat = mock("RubyLLM::Chat")
+        mock_chat = stub_provider_chat(@provider, model: @setting.model_profile.llm_model)
         mock_chat.stubs(:with_temperature)
         schema_payload = { name: "response", schema: { "type" => "object" }, strict: false }
         mock_chat.expects(:with_schema).with(schema_payload).returns(mock_chat)
-
-        mock_context.expects(:chat).with(model: @setting.model_profile.llm_model).returns(mock_chat)
-        @provider.expects(:build_context).returns(mock_context)
 
         chat = @provider.create_chat(schema: schema_payload)
 
@@ -608,13 +614,9 @@ class RedmineAiHelper::LlmClient::BaseProviderTest < ActiveSupport::TestCase
       end
 
       should "not call with_schema when schema is nil (existing behavior)" do
-        mock_context = mock("RubyLLM::Context")
-        mock_chat = mock("RubyLLM::Chat")
+        mock_chat = stub_provider_chat(@provider, model: @setting.model_profile.llm_model)
         mock_chat.stubs(:with_temperature)
         mock_chat.expects(:with_schema).never
-
-        mock_context.expects(:chat).with(model: @setting.model_profile.llm_model).returns(mock_chat)
-        @provider.expects(:build_context).returns(mock_context)
 
         @provider.create_chat
       end
@@ -847,5 +849,20 @@ class RedmineAiHelper::LlmClient::BaseProviderTest < ActiveSupport::TestCase
         assert_raises(ArgumentError) { @provider.create_chat(instructions: { text: "prompt" }) }
       end
     end
+  end
+
+  private
+
+  # Builds a provider whose profile holds the given max_tokens.
+  # update_column stores values saved before the validation existed.
+  # @param stored [Integer, nil] the stored value
+  # @return [Array(RedmineAiHelper::LlmClient::BaseProvider, AiHelperModelProfile)]
+  def capped_provider(stored)
+    profile = AiHelperModelProfile.create!(
+      name: "Capped Profile", llm_model: "claude-sonnet-5-5", access_key: "key",
+      temperature: nil, llm_type: "Anthropic"
+    )
+    profile.update_column(:max_tokens, stored)
+    [ RedmineAiHelper::LlmClient::BaseProvider.new(model_profile: profile), profile ]
   end
 end

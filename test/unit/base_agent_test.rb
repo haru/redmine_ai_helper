@@ -392,6 +392,29 @@ class RedmineAiHelper::BaseAgentTest < ActiveSupport::TestCase
     end
   end
 
+  context "output token cap from the entry point" do
+    setup do
+      RedmineAiHelper::LlmProvider.unstub(:get_llm_provider)
+      profile = AiHelperModelProfile.create!(name: "cap", llm_type: "OpenAI", llm_model: "gpt-4o", access_key: "k", max_tokens: 1024)
+      think_profile = AiHelperModelProfile.create!(name: "cap-think", llm_type: "OpenAI", llm_model: "gpt-4o", access_key: "k", max_tokens: 8192)
+      AiHelperSetting.find_or_create.update!(model_profile_id: profile.id, use_think_model: true, think_model_profile_id: think_profile.id)
+      @agent = BaseAgentTestModele::TestAgent.new(project: @project)
+    end
+
+    should "send the normal profile's max_tokens from chat and the think profile's from think_chat" do
+      sent_caps = []
+      RubyLLM::Providers::OpenAI.any_instance.expects(:complete).twice.with do |*_args, **kwargs|
+        sent_caps << kwargs[:max_output_tokens]
+      end.returns(RubyLLM::Message.new(role: :assistant, content: "ok"))
+
+      messages = [ { role: "user", content: "hi" } ]
+      @agent.chat(messages)
+      @agent.think_chat(messages)
+
+      assert_equal [ 1024, 8192 ], sent_caps.last(2)
+    end
+  end
+
   context "think_chat" do
     setup do
       @mock_think_provider = mock("think_llm_provider")

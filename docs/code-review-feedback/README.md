@@ -227,3 +227,9 @@ A concrete, checkable rule to apply when generating future code.
 | [CRF-141](./141-unroutable-hash-error-message-carried-records.md) | A routing error message carried the records the change was meant to keep out | security | Local AI review | Not yet |
 | [CRF-142](./142-event-url-comments-and-adr-misstated-behaviour.md) | Comment, description and ADR misstated how event_url and the returned path behave | doc-comment | Local AI review | Not yet |
 | [CRF-143](./143-activity-url-tests-missed-failure-entry-point-and-were-duplicated.md) | Activity URL tests missed the failure path through MCP and duplicated the MCP call | test-gap | Local AI review | Not yet |
+| [CRF-144](./144-max-tokens-inputs-and-chat-stubs-copied.md) | Invalid max_tokens inputs and provider chat stubs were copied across tests | readability | Local AI review | AGENTS.md |
+| [CRF-145](./145-controller-ran-model-validators.md) | The controller ran the model validators by hand | readability | Local AI review | Not yet |
+| [CRF-146](./146-max-tokens-accept-and-repair-paths-untested.md) | Tests of the max_tokens validation missed the accept and repair paths | test-gap | Local AI review | Not yet |
+| [CRF-147](./147-invalid-stored-max-tokens-ignored-silently.md) | A stored max_tokens of 0 or less was ignored without a log line | error-handling | Local AI review | Not yet |
+| [CRF-148](./148-anthropic-default-cap-described-loosely.md) | The Anthropic max_tokens sent without a cap was called a library default | doc-comment | Local AI review | AGENTS.md |
+| [CRF-149](./149-chat-setup-copied-in-three-providers.md) | Chat setup steps were copied in three providers | readability | Local AI review | Not yet |

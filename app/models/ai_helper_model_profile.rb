@@ -11,10 +11,20 @@ class AiHelperModelProfile < ApplicationRecord
   validates :base_uri, format: { with: URI::DEFAULT_PARSER.make_regexp(%w[http https]), message: l("ai_helper.model_profiles.messages.must_be_valid_url") }, if: :base_uri_required?
   validates :http_proxy, format: { with: URI::DEFAULT_PARSER.make_regexp(%w[http https]), message: l("ai_helper.model_profiles.messages.must_be_valid_url") }, allow_blank: true
   validates :temperature, numericality: { greater_than_or_equal_to: 0.0 }, allow_nil: true
+  validates :max_tokens, numericality: { only_integer: true, greater_than: 0 }, allow_nil: true
 
   safe_attributes "name", "llm_type", "access_key", "organization_id", "base_uri", "http_proxy", "version", "llm_model", "temperature", "max_tokens", "prompt_caching_enabled"
 
   before_validation :handle_gpt5_temperature
+
+  # Runs only the max_tokens validators, so the connection test rejects the same
+  # values with the same messages as saving does. valid? is not used because it
+  # also rewrites temperature and checks the other attributes.
+  # @return [Array<String>] the full error messages, empty when the value is accepted
+  def max_tokens_errors
+    self.class.validators_on(:max_tokens).each { |validator| validator.validate(self) }
+    errors.full_messages_for(:max_tokens)
+  end
 
   # Replace all characters after the 4th with *
   def masked_access_key
