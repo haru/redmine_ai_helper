@@ -45,12 +45,10 @@ HTTP proxy into `RubyLLM::Configuration` at context creation, and the
 temperature and optional user identifier (`apply_user_identifier` when
 `send_user_id_enabled`) to each chat in `create_chat` (S009, S076).
 
-Max tokens is set per chat as the output cap
-(`apply_max_tokens` → `with_max_output_tokens`) only when the profile holds a
-positive integer; otherwise nothing is sent (Anthropic still gets the model's
-registered output limit, or 4096 if unknown). A stored value of 0 or less is
-logged as a warning. Saving and the connection test reject other non-blank
-values, and Langfuse records the cap that was set (ADR-083, S076).
+Max tokens is set per chat as the output cap (`configure_chat` →
+`apply_max_tokens`) only when the profile holds a positive integer; otherwise
+nothing is sent. See [Model Profile max_tokens](./model-profile-max-tokens.md)
+(ADR-083, S076).
 
 **API keys are per-profile and never mixed across
 provider contexts** (S009). A separate `embedding_model` decouples embeddings

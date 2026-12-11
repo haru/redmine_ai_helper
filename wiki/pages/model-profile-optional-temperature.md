@@ -1,8 +1,8 @@
 ---
 title: Model Profile Temperature Is Optional
 type: decision
-sources: [S037]
-updated: 2026-09-30
+sources: [S037, S076]
+updated: 2026-12-11
 ---
 
 # Model Profile Temperature Is Optional
@@ -51,4 +51,5 @@ family models on save, even from blank (S037).
 
 ## Related
 
-[LLM Provider Layer](./llm-provider-layer.md) · [Think Model](./think-model.md)
+[LLM Provider Layer](./llm-provider-layer.md) · [Think Model](./think-model.md) ·
+[Model Profile max_tokens](./model-profile-max-tokens.md)
