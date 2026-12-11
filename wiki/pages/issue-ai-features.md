@@ -1,8 +1,8 @@
 ---
 title: Issue AI Features
 type: component
-sources: [S014, S017, S021, S035, S061, S064, S068, S075]
-updated: 2026-12-10
+sources: [S014, S017, S021, S035, S061, S064, S068, S075, S077]
+updated: 2026-12-11
 ---
 
 # Issue AI Features
@@ -35,9 +35,13 @@ for the role resolution and gating rule, and
 [Issue Summary Instructions: Prompt Template & Settings](./issue-summary-instructions-prompt-template.md)
 for the zero-prompt-diff mechanism (S035).
 
-The issue data lists journals in no guaranteed order (issue #597, open as of
-2026-12-10) (S075); see
-[Finding Row-Order Dependent Tests](./row-order-dependent-tests.md).
+The issue data lists journals oldest first (`reorder(:created_on, :id)`, the
+same order as Redmine's issue screen): `IssueJson#generate_issue_data` was
+fixed for issue #597 (#598), and the vector content analyzer's prompt
+(`IssueContentAnalyzer#build_prompt`, reached from vector data creation and the
+similar-issue query) for issue #599 (S077); see
+[Finding Row-Order Dependent Tests](./row-order-dependent-tests.md) for how
+unordered-read hazards are exposed and were found.
 
 ## Reply drafts
 

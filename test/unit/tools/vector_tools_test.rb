@@ -626,6 +626,43 @@ class RedmineAiHelper::Tools::VectorToolsTest < ActiveSupport::TestCase
       end
     end
 
+    context "find_similar_issues journal note order" do
+      setup do
+        @issue = Issue.find(1)
+        @issue.project.enable_module!(:ai_helper)
+        User.current = User.find(1)
+        @mock_db = mock("vector_db")
+        @vector_tools.stubs(:vector_db).with(target: "issue").returns(@mock_db)
+        @mock_db.stubs(:client).returns(true)
+        @mock_db.stubs(:similarity_search).returns([])
+        @setting.stubs(:attachment_send_enabled?).returns(true)
+        @setting.stubs(:attachment_max_size_mb).returns(1)
+        @mock_logger.stubs(:warn)
+      end
+
+      should "pass journal notes to the analysis prompt oldest first" do
+        mock_provider = mock("llm_provider")
+        mock_provider.stubs(:supports_structured_output?).returns(false)
+        RedmineAiHelper::LlmProvider.stubs(:get_llm_provider).returns(mock_provider)
+
+        base = Time.utc(2026, 1, 1, 12, 0, 0)
+        Journal.create!(journalized: @issue, user: User.find(1), notes: "VJORD-C newest note", created_on: base)
+        Journal.create!(journalized: @issue, user: User.find(1), notes: "VJORD-B middle note", created_on: base - 1.day)
+        Journal.create!(journalized: @issue, user: User.find(1), notes: "VJORD-A oldest note", created_on: base - 2.days)
+
+        valid_response = { "summary" => "Order check summary.", "keywords" => [] }.to_json
+        captured_prompt = nil
+        RedmineAiHelper::Vector::IssueContentAnalyzer.any_instance.stubs(:call_llm).with { |messages, **_opts|
+          captured_prompt = messages.first[:content]
+          true
+        }.returns(valid_response)
+
+        @vector_tools.find_similar_issues(issue_id: @issue.id, k: 10)
+
+        assert_equal [ "VJORD-A", "VJORD-B", "VJORD-C" ], captured_prompt.scan(/VJORD-[A-Z]/)
+      end
+    end
+
     context "ask_with_filter permission check with all_projects_scope" do
       setup do
         User.current = User.find(2)
