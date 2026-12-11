@@ -19,6 +19,26 @@ class RedmineAiHelper::Vector::IssueContentAnalyzerTest < ActiveSupport::TestCas
     end
 
     context "#analyze" do
+      should "pass journals to the model in chronological order with an id tie-break" do
+        early = Time.utc(2026, 1, 17, 9)
+        late = early + 1.hour
+        user = User.find(1)
+        notes = [ "fixture vector journal first", "fixture vector journal second", "fixture vector journal last" ]
+
+        Journal.create!(journalized: @issue, user: user, notes: notes.last, created_on: late)
+        Journal.create!(journalized: @issue, user: user, notes: notes.first, created_on: early)
+        Journal.create!(journalized: @issue, user: user, notes: notes.second, created_on: early)
+
+        analyzer = RedmineAiHelper::Vector::IssueContentAnalyzer.new(llm_provider: @mock_llm_provider)
+        response = { summary: "Fixture summary.", keywords: [ "fixture" ] }.to_json
+        analyzer.expects(:call_llm).with { |messages, *|
+          assert_equal notes, messages.last.fetch(:content).scan(/fixture vector journal (?:first|second|last)/)
+          true
+        }.returns(response)
+
+        analyzer.analyze(@issue.reload)
+      end
+
       should "analyze issue and return summary and keywords" do
         valid_response = {
           "summary" => "This issue is about a bug in the login system. The user cannot log in due to a session timeout error.",
