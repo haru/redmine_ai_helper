@@ -302,30 +302,30 @@ class RedmineAiHelper::Vector::IssueContentAnalyzerTest < ActiveSupport::TestCas
         higher = create_note("VJORD-HIGH second note", @base_time)
         assert_operator lower.id, :<, higher.id, "precondition: the first inserted journal must have the lower id"
 
-        prompt = @analyzer.send(:build_prompt, @issue, "Output JSON with summary and keywords fields.")
+        queries = []
+        subscriber = ->(*, payload) { queries << payload[:sql] }
+        prompt = ActiveSupport::Notifications.subscribed(subscriber, "sql.active_record") do
+          @analyzer.send(:build_prompt, @issue, "Output JSON with summary and keywords fields.")
+        end
 
         assert_equal [ "VJORD-LOW", "VJORD-HIGH" ], prompt.scan(/VJORD-(?:LOW|HIGH)/)
-      end
-
-      should "order notes oldest first when unordered reads return rows in reverse" do
-        reverse_unordered_reads!
-        create_note("VJORD-A oldest note", @base_time - 2.days)
-        create_note("VJORD-B middle note", @base_time - 1.day)
-        create_note("VJORD-C newest note", @base_time)
-
-        prompt = @analyzer.send(:build_prompt, @issue, "Output JSON with summary and keywords fields.")
-
-        assert_equal [ "VJORD-A", "VJORD-B", "VJORD-C" ], prompt.scan(/VJORD-[A-Z]/)
+        # Row order alone cannot prove the tie-break (SQLite returns equal keys in id order),
+        # so the generated ORDER BY clause is asserted as well.
+        journal_queries = queries.select { |q| q.include?('FROM "journals"') && q.include?("ORDER BY") }
+        assert_not_empty journal_queries, "the journals query must be found"
+        assert journal_queries.all? { |q| q =~ /ORDER BY "journals"\."created_on" ASC, "journals"\."id" ASC/ },
+          "journals must be ordered by created_on then id: #{journal_queries.inspect}"
       end
 
       should "exclude a journal without notes and order the remaining notes oldest first" do
         create_note("VJORD-B last real note", @base_time)
-        Journal.create!(journalized: @issue, user: User.find(1), notes: "", created_on: @base_time - 1.day)
+        create_note("", @base_time - 1.day)
         create_note("VJORD-A first real note", @base_time - 2.days)
 
         prompt = @analyzer.send(:build_prompt, @issue, "Output JSON with summary and keywords fields.")
 
-        assert_equal [ "VJORD-A", "VJORD-B" ], prompt.scan(/VJORD-[A-Z]/)
+        assert_includes prompt, '"VJORD-A first real note","VJORD-B last real note"'
+        assert_not_includes prompt, '""', "a journal without notes must not reach the prompt"
       end
     end
 
@@ -681,7 +681,9 @@ class RedmineAiHelper::Vector::IssueContentAnalyzerTest < ActiveSupport::TestCas
 
   # Make the database return unordered reads in reverse so that only an
   # explicit ORDER BY can produce the expected order (see
-  # wiki/pages/row-order-dependent-tests.md).
+  # wiki/pages/row-order-dependent-tests.md). Skips the calling test when the
+  # adapter is not SQLite (the pragma does not exist on MySQL or PostgreSQL);
+  # the context's teardown resets it.
   def reverse_unordered_reads!
     unless sqlite_adapter?
       skip("PRAGMA reverse_unordered_selects is available on SQLite only")
@@ -690,6 +692,6 @@ class RedmineAiHelper::Vector::IssueContentAnalyzerTest < ActiveSupport::TestCas
   end
 
   def create_note(note, created_on)
-    Journal.create!(journalized: @issue, user: User.find(1), notes: note, created_on: created_on)
+    create_journal_note(@issue, note, created_on)
   end
 end

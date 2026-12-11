@@ -44,21 +44,23 @@ failed on CI left others to fail later (S074).
   for a single test: turn it on at the start of the test, `skip` with a reason
   when the adapter is not SQLite (the pragma does not exist on MySQL or
   PostgreSQL), and reset it to `OFF` in `teardown` so other tests are not
-  affected. The vector content-analyzer tests arrange the rows in the expected
-  order and let only the `ORDER BY` produce it (S077).
+  affected. The vector content-analyzer's pragma tests arrange the rows in the
+  expected order and let only the `ORDER BY` produce it; because SQLite returns
+  equal sort keys in id order, the `id` tie-break is checked through the
+  generated SQL (S077).
 
 ## Known case in plugin code
 
 `IssueJson#generate_issue_data` read `issue.journals` without an order, so
 comments could reach the LLM out of chronological order; the legacy prompt
-snapshot test failed under the pragma for this reason. Tracked in issue #597,
-open as of 2026-12-10 (S075); fixed by ordering the journals with
+snapshot test failed under the pragma for this reason. Tracked in issue #597
+(S075); fixed by ordering the journals with
 `reorder(:created_on, :id)` (#598). The same unordered read in
 `IssueContentAnalyzer#build_prompt` — the vector content analysis used by
 vector data creation and the similar-issue query — was fixed the same way
 (issue #599, S077). Both now use the order of
-`Issue#visible_journals_with_index`, and the whole plugin suite passes under
-the pragma as of 2026-12-11 (S077). See
+`Issue#visible_journals_with_index`, and the whole-suite check under the pragma
+was run for #599 (tasks T014, S077). See
 [Issue AI Features](./issue-ai-features.md).
 
 ## Related

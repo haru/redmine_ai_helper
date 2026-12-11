@@ -333,3 +333,28 @@ setting.additional_instructions = "This is a test system prompt."
 setting.save!
 
 require_relative "support/connection_errors"
+
+# Helpers for the issue content analysis (journal note order) tests.
+module IssueContentAnalysisHelper
+  # Creates a journal with a note on an issue.
+  # @param issue [Issue] the issue to add the journal to
+  # @param notes [String] the note text
+  # @param created_on [Time] the creation time
+  # @return [Journal] the created journal
+  def create_journal_note(issue, notes, created_on)
+    Journal.create!(journalized: issue, user: User.find(1), notes: notes, created_on: created_on)
+  end
+
+  # Stubs the LLM call of the analyzer and captures the prompt it receives.
+  # @return [Hash] a hash whose :prompt key holds the captured prompt after the call
+  def capture_issue_content_analysis_prompt
+    captured = {}
+    valid_response = { "summary" => "Order check summary.", "keywords" => [] }.to_json
+    RedmineAiHelper::Vector::IssueContentAnalyzer.any_instance.stubs(:call_llm).with { |messages, **_opts|
+      captured[:prompt] = messages.first[:content]
+      true
+    }.returns(valid_response)
+    captured
+  end
+end
+ActiveSupport.on_load(:active_support_test_case) { include IssueContentAnalysisHelper }

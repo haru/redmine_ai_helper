@@ -248,20 +248,15 @@ class RedmineAiHelper::Vector::IssueVectorDbTest < ActiveSupport::TestCase
     context "data_to_json journal note order" do
       should "pass journal notes to the analysis prompt oldest first" do
         base = Time.utc(2026, 1, 1, 12, 0, 0)
-        Journal.create!(journalized: @issue, user: User.find(1), notes: "VJORD-C newest note", created_on: base)
-        Journal.create!(journalized: @issue, user: User.find(1), notes: "VJORD-B middle note", created_on: base - 1.day)
-        Journal.create!(journalized: @issue, user: User.find(1), notes: "VJORD-A oldest note", created_on: base - 2.days)
+        create_journal_note(@issue, "VJORD-C newest note", base)
+        create_journal_note(@issue, "VJORD-B middle note", base - 1.day)
+        create_journal_note(@issue, "VJORD-A oldest note", base - 2.days)
 
-        valid_response = { "summary" => "Order check summary.", "keywords" => [] }.to_json
-        captured_prompt = nil
-        RedmineAiHelper::Vector::IssueContentAnalyzer.any_instance.stubs(:call_llm).with { |messages, **_opts|
-          captured_prompt = messages.first[:content]
-          true
-        }.returns(valid_response)
+        captured = capture_issue_content_analysis_prompt
 
         @vector_db.data_to_json(@issue)
 
-        assert_equal [ "VJORD-A", "VJORD-B", "VJORD-C" ], captured_prompt.scan(/VJORD-[A-Z]/)
+        assert_equal [ "VJORD-A", "VJORD-B", "VJORD-C" ], captured[:prompt].scan(/VJORD-[A-Z]/)
       end
     end
   end

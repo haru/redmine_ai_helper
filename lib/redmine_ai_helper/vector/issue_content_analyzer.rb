@@ -59,6 +59,8 @@ module RedmineAiHelper
       private
 
       # Build the prompt for the LLM from the issue data.
+      # Journal notes are listed oldest first (created_on, then id), the order of
+      # Issue#visible_journals_with_index; has_many :journals defines no order.
       # @param issue [Issue] The issue to build a prompt for.
       # @param format_instructions [String] The format instructions for the output.
       # @return [String] The formatted prompt string.
