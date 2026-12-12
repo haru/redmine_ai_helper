@@ -81,3 +81,4 @@ Sources are immutable inputs — the wiki never edits them.
 | S074 | https://github.com/haru/redmine_ai_helper/pull/595 | url | 2026-12-10 | 2026-12-10 | row-order-dependent-tests.md, plugin-overview.md |
 | S075 | https://github.com/haru/redmine_ai_helper/issues/597 | url | 2026-12-10 | 2026-12-10 | row-order-dependent-tests.md, issue-ai-features.md |
 | S076 | specs/099-send-configured-max-tokens (spec.md + research.md) + docs/adr/083-send-profile-max-tokens-only-when-positive.md | feature-artifact | 2026-12-11 | 2026-12-11 | llm-provider-layer.md, model-profile-max-tokens.md, model-profile-optional-temperature.md |
+| S077 | specs/100-fix-vector-journal-order (research.md + plan.md + tasks.md + spec.md) | feature-artifact | 2026-12-11 | 2026-12-11 | row-order-dependent-tests.md, issue-ai-features.md |

@@ -59,6 +59,8 @@ module RedmineAiHelper
       private
 
       # Build the prompt for the LLM from the issue data.
+      # Journal notes are listed oldest first (created_on, then id), the order of
+      # Issue#visible_journals_with_index; has_many :journals defines no order.
       # @param issue [Issue] The issue to build a prompt for.
       # @param format_instructions [String] The format instructions for the output.
       # @return [String] The formatted prompt string.
@@ -66,7 +68,7 @@ module RedmineAiHelper
         issue_data = {
           subject: issue.subject,
           description: issue.description || "",
-          journals: issue.journals.map { |j| j.notes.to_s }.compact_blank
+          journals: issue.journals.reorder(:created_on, :id).map { |j| j.notes.to_s }.compact_blank
         }
 
         template = RedmineAiHelper::Util::PromptLoader.load_template("vector/issue_content_analysis")

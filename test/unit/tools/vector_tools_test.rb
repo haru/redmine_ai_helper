@@ -626,6 +626,38 @@ class RedmineAiHelper::Tools::VectorToolsTest < ActiveSupport::TestCase
       end
     end
 
+    context "find_similar_issues journal note order" do
+      setup do
+        @issue = Issue.find(1)
+        @issue.project.enable_module!(:ai_helper)
+        User.current = User.find(1)
+        @mock_db = mock("vector_db")
+        @vector_tools.stubs(:vector_db).with(target: "issue").returns(@mock_db)
+        @mock_db.stubs(:client).returns(true)
+        @mock_db.stubs(:similarity_search).returns([])
+        @setting.stubs(:attachment_send_enabled?).returns(true)
+        @setting.stubs(:attachment_max_size_mb).returns(1)
+        @mock_logger.stubs(:warn)
+      end
+
+      should "pass journal notes to the analysis prompt oldest first" do
+        mock_provider = mock("llm_provider")
+        mock_provider.stubs(:supports_structured_output?).returns(false)
+        RedmineAiHelper::LlmProvider.stubs(:get_llm_provider).returns(mock_provider)
+
+        base = Time.utc(2026, 1, 1, 12, 0, 0)
+        create_journal_note(@issue, "VJORD-C newest note", base)
+        create_journal_note(@issue, "VJORD-B middle note", base - 1.day)
+        create_journal_note(@issue, "VJORD-A oldest note", base - 2.days)
+
+        captured = capture_issue_content_analysis_prompt
+
+        @vector_tools.find_similar_issues(issue_id: @issue.id, k: 10)
+
+        assert_equal [ "VJORD-A", "VJORD-B", "VJORD-C" ], captured[:prompt].scan(/VJORD-[A-Z]/)
+      end
+    end
+
     context "ask_with_filter permission check with all_projects_scope" do
       setup do
         User.current = User.find(2)

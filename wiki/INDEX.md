@@ -103,7 +103,7 @@ page files, not here.
 - [Multi-modal File Support](./pages/multi-modal-file-support.md) — supported file types, attachment-to-LLM setting, and vector-index integration.
 
 ## howto
-- [Finding Row-Order Dependent Tests](./pages/row-order-dependent-tests.md) — exposing tests that rely on unordered query results with SQLite `reverse_unordered_selects`, how to fix them, and the journals case (#597).
+- [Finding Row-Order Dependent Tests](./pages/row-order-dependent-tests.md) — exposing tests that rely on unordered query results with SQLite `reverse_unordered_selects`, how to fix them, and the journals cases (#597, #599).
 - [Nginx SSE Proxy Settings](./pages/nginx-sse-proxy.md) — the five directives SSE streaming needs behind Nginx.
 - [Browser-Side JavaScript Tests](./pages/js-test-convention.md) — the ESLint+Vitest test runner (feature 046), the superseded self-contained `test/javascript/` convention, and how measurable browser behaviour is verified.
 - [Developing an Inbound Chat Adapter](./pages/inbound-adapter-development.md) — subclassing `InboundAdapter`: the methods to implement, settings and webhook URL, proxy rate limiting, and the reference-adapter test pattern.

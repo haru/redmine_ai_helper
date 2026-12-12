@@ -244,5 +244,20 @@ class RedmineAiHelper::Vector::IssueVectorDbTest < ActiveSupport::TestCase
         assert_match(/Description:\s*$/, content)
       end
     end
+
+    context "data_to_json journal note order" do
+      should "pass journal notes to the analysis prompt oldest first" do
+        base = Time.utc(2026, 1, 1, 12, 0, 0)
+        create_journal_note(@issue, "VJORD-C newest note", base)
+        create_journal_note(@issue, "VJORD-B middle note", base - 1.day)
+        create_journal_note(@issue, "VJORD-A oldest note", base - 2.days)
+
+        captured = capture_issue_content_analysis_prompt
+
+        @vector_db.data_to_json(@issue)
+
+        assert_equal [ "VJORD-A", "VJORD-B", "VJORD-C" ], captured[:prompt].scan(/VJORD-[A-Z]/)
+      end
+    end
   end
 end

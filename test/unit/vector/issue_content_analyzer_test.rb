@@ -273,6 +273,62 @@ class RedmineAiHelper::Vector::IssueContentAnalyzerTest < ActiveSupport::TestCas
       end
     end
 
+    context "journal note order in #build_prompt" do
+      setup do
+        @base_time = Time.utc(2026, 1, 1, 12, 0, 0)
+        @analyzer = RedmineAiHelper::Vector::IssueContentAnalyzer.new(llm_provider: @mock_llm_provider)
+        @analyzer.stubs(:ai_helper_logger).returns(@mock_logger)
+      end
+
+      teardown do
+        if sqlite_adapter?
+          ActiveRecord::Base.connection.execute("PRAGMA reverse_unordered_selects = OFF")
+        end
+      end
+
+      should "order notes oldest first in the prompt when they were created newest first" do
+        create_note("VJORD-C newest note", @base_time)
+        create_note("VJORD-B middle note", @base_time - 1.day)
+        create_note("VJORD-A oldest note", @base_time - 2.days)
+
+        prompt = @analyzer.send(:build_prompt, @issue, "Output JSON with summary and keywords fields.")
+
+        assert_equal [ "VJORD-A", "VJORD-B", "VJORD-C" ], prompt.scan(/VJORD-[A-Z]/)
+      end
+
+      should "order notes with equal created_on by ascending id" do
+        reverse_unordered_reads!
+        lower = create_note("VJORD-LOW first note", @base_time)
+        higher = create_note("VJORD-HIGH second note", @base_time)
+        assert_operator lower.id, :<, higher.id, "precondition: the first inserted journal must have the lower id"
+
+        queries = []
+        subscriber = ->(*, payload) { queries << payload[:sql] }
+        prompt = ActiveSupport::Notifications.subscribed(subscriber, "sql.active_record") do
+          @analyzer.send(:build_prompt, @issue, "Output JSON with summary and keywords fields.")
+        end
+
+        assert_equal [ "VJORD-LOW", "VJORD-HIGH" ], prompt.scan(/VJORD-(?:LOW|HIGH)/)
+        # Row order alone cannot prove the tie-break (SQLite returns equal keys in id order),
+        # so the generated ORDER BY clause is asserted as well.
+        journal_queries = queries.select { |q| q.include?('FROM "journals"') && q.include?("ORDER BY") }
+        assert_not_empty journal_queries, "the journals query must be found"
+        assert journal_queries.all? { |q| q =~ /ORDER BY "journals"\."created_on" ASC, "journals"\."id" ASC/ },
+          "journals must be ordered by created_on then id: #{journal_queries.inspect}"
+      end
+
+      should "exclude a journal without notes and order the remaining notes oldest first" do
+        create_note("VJORD-B last real note", @base_time)
+        create_note("", @base_time - 1.day)
+        create_note("VJORD-A first real note", @base_time - 2.days)
+
+        prompt = @analyzer.send(:build_prompt, @issue, "Output JSON with summary and keywords fields.")
+
+        assert_includes prompt, '"VJORD-A first real note","VJORD-B last real note"'
+        assert_not_includes prompt, '""', "a journal without notes must not reach the prompt"
+      end
+    end
+
     context "#initialize" do
       should "use provided LLM provider" do
         analyzer = RedmineAiHelper::Vector::IssueContentAnalyzer.new(llm_provider: @mock_llm_provider)
@@ -615,5 +671,27 @@ class RedmineAiHelper::Vector::IssueContentAnalyzerTest < ActiveSupport::TestCas
         analyzer.send(:call_llm, messages)
       end
     end
+  end
+
+  private
+
+  def sqlite_adapter?
+    ActiveRecord::Base.connection.adapter_name == "SQLite"
+  end
+
+  # Make the database return unordered reads in reverse so that only an
+  # explicit ORDER BY can produce the expected order (see
+  # wiki/pages/row-order-dependent-tests.md). Skips the calling test when the
+  # adapter is not SQLite (the pragma does not exist on MySQL or PostgreSQL);
+  # the context's teardown resets it.
+  def reverse_unordered_reads!
+    unless sqlite_adapter?
+      skip("PRAGMA reverse_unordered_selects is available on SQLite only")
+    end
+    ActiveRecord::Base.connection.execute("PRAGMA reverse_unordered_selects = ON")
+  end
+
+  def create_note(note, created_on)
+    create_journal_note(@issue, note, created_on)
   end
 end
