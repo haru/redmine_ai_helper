@@ -24,7 +24,8 @@ generation with a **dual-pattern** strategy (S011):
 - **Time-period**: with no open versions, it aggregates metrics over fixed
   windows — "Last 1 Week", "Last 1 Month" (S011).
 - **Both** patterns append commit/author activity via
-  `ProjectTools#calculate_repository_metrics` (S011).
+  `ProjectMetricsCalculator#calculate_repository_metrics` (S011), only for a viewer holding
+  `view_changesets` (S079).
 
 Data is gathered across issues, versions, and repository activity: `ProjectTools`
 (see [Tool System](./tool-system.md)) collects the metrics, `ProjectAgent`
@@ -71,8 +72,11 @@ PDF and Markdown-zip export, server-side `md_to_html` rendering, the master-deta
 
 `get_metrics` starts from the issues visible to the current user, omits the spent-time workload
 keys and `estimation_accuracy_metrics` without `view_time_entries`, omits `repository_metrics`
-without `view_changesets`, and counts only the journals Redmine shows that user (S079). Saved
-reports are not changed.
+without `view_changesets`, and counts only the journals Redmine shows that user (S079).
+`ProjectAgent#append_repository_metrics` adds the repository activity entries only with
+`view_changesets`, and the report prompts omit the repository section and the spent-time
+figures when they are absent instead of saying there is no repository (S079). Saved reports
+are not changed.
 
 ## Related
 

@@ -8,6 +8,11 @@ module RedmineAiHelper
     # including related data like project, tracker, status, priority, assignees, attachments, etc.
     module IssueJson
       include RedmineAiHelper::Util::AttachmentFileHelper
+
+      # The issue keys that derive from time entries. They are removed (not zeroed) for a
+      # user who may not view spent time in the issue's project.
+      SPENT_TIME_KEYS = %i[spent_hours total_spent_hours].freeze
+
       # Generates a JSON representation of an issue, limited to what
       # +User.current+ may see in Redmine: other users' private notes, hidden
       # custom fields (values and journal details), spent time and revisions
@@ -18,7 +23,7 @@ module RedmineAiHelper
       def generate_issue_data(issue)
         user = User.current
         data = build_issue_scalar_fields(issue)
-        data = data.except(:spent_hours, :total_spent_hours) unless user.allowed_to?(:view_time_entries, issue.project)
+        data = data.except(*SPENT_TIME_KEYS) unless user.allowed_to?(:view_time_entries, issue.project)
         data.merge(
           attachments: issue.attachments.map { |a| format_issue_attachment(a) },
           children: issue.children.filter { |c| c.visible? }.map { |c| format_issue_child(c) },

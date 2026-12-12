@@ -34,7 +34,7 @@ module RedmineAiHelper
         version_list
       end
 
-      define_function :version_info, description: "Read a version from the database and return it as a JSON object. It returns the version ID, project ID, name, description, status, due_date, sharing, wiki_page_title, created_on, estimated_hours, spent_hours, and issues. spent_hours is omitted when the current user may not view spent time in the version's project." do
+      define_function :version_info, description: "Read a version from the database and return it as a JSON object. It returns the version ID, project ID, name, description, status, due_date, sharing, wiki_page_title, created_on, estimated_hours, spent_hours, and issues. estimated_hours sums only the issues the current user can see. spent_hours is omitted when the current user may not view spent time in the version's project." do
         property :version_ids, type: "array", description: "The version IDs of the versions to return.", required: true do
           item type: "integer", description: "The version ID of the version to return."
         end
@@ -48,6 +48,7 @@ module RedmineAiHelper
         # would re-read the settings row per version.
         flag = AiHelperSetting.all_projects_scope?
 
+        user = User.current
         version_ids.each do |version_id|
           version = Version.find_by(id: version_id)
           raise("Version not found: version_id: #{version_id}") if version.nil? or !version.visible?
@@ -62,7 +63,7 @@ module RedmineAiHelper
             sharing: version.sharing,
             wiki_page_title: version.wiki_page_title,
             created_on: version.created_on,
-            estimated_hours: version.estimated_hours,
+            estimated_hours: version.visible_fixed_issues.estimated_hours,
             spent_hours: version.spent_hours,
             url_for_version: "#{version_url(version, only_path: true)}",
             issues: version.fixed_issues.filter(&:visible?).map do |issue|
@@ -75,7 +76,7 @@ module RedmineAiHelper
               }
             end
           }
-          version_hash.delete(:spent_hours) unless User.current.allowed_to?(:view_time_entries, version.project)
+          version_hash = version_hash.except(:spent_hours) unless user.allowed_to?(:view_time_entries, version.project)
           versions << version_hash
         end
         versions

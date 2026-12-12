@@ -394,10 +394,13 @@ class RedmineAiHelper::Util::IssueJsonTest < ActiveSupport::TestCase
     should "hide a relation detail whose other issue is not visible" do
       other = Issue.find(4)
       other.update_columns(is_private: true, author_id: @author.id)
-      journal = Journal.create!(journalized: @issue, user: @author, notes: "", created_on: Time.current)
+      # The journal has a note, so only the detail filter can remove the relation detail.
+      journal = create_issue_note(@issue, "relation note", user: @author)
       detail = JournalDetail.create!(journal: journal, property: "relation", prop_key: "relates", value: other.id.to_s)
       data = data_as(@viewer)
-      assert_not_includes data[:journals].flat_map { |j| j[:details].map { |d| d[:id] } }, detail.id
+      entry = data[:journals].find { |j| j[:id] == journal.id }
+      assert entry, "the journal with a note must stay"
+      assert_not_includes entry[:details].map { |d| d[:id] }, detail.id
     end
 
     context "spent time" do
@@ -414,8 +417,12 @@ class RedmineAiHelper::Util::IssueJsonTest < ActiveSupport::TestCase
       end
 
       should "keep the order of the other keys" do
-        keys = data_as(@viewer).keys
-        assert_equal %i[total_estimated_hours created_on], keys.values_at(keys.index(:total_estimated_hours), keys.index(:total_estimated_hours) + 1)
+        @role.add_permission!(:view_time_entries)
+        full_keys = data_as(@viewer).keys
+        @role.remove_permission!(:view_time_entries)
+        restricted_keys = data_as(@viewer).keys
+
+        assert_equal full_keys - RedmineAiHelper::Util::IssueJson::SPENT_TIME_KEYS, restricted_keys
       end
 
       should "include both with view_time_entries" do
@@ -424,6 +431,13 @@ class RedmineAiHelper::Util::IssueJsonTest < ActiveSupport::TestCase
         assert_equal @issue.reload.spent_hours, data[:spent_hours]
         assert_equal @issue.total_spent_hours, data[:total_spent_hours]
       end
+    end
+
+    should "keep SPENT_TIME_KEYS equal to the time-derived scalar keys" do
+      @role.add_permission!(:view_time_entries)
+      keys = data_as(@viewer).keys.select { |key| key.to_s.include?("spent") }
+
+      assert_equal RedmineAiHelper::Util::IssueJson::SPENT_TIME_KEYS.sort, keys.sort
     end
 
     context "revisions" do

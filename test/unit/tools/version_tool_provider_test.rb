@@ -40,8 +40,7 @@ class VersionToolsTest < ActiveSupport::TestCase
   end
 
   def test_version_info_omits_spent_hours_without_view_time_entries
-    member, = create_project_member([], project: @project)
-    User.current = User.find(member.id)
+    login_as_project_member([], project: @project)
 
     response = @provider.version_info(version_ids: [ @version.id ])
 
@@ -50,12 +49,26 @@ class VersionToolsTest < ActiveSupport::TestCase
   end
 
   def test_version_info_keeps_spent_hours_with_view_time_entries
-    member, = create_project_member([ :view_time_entries ], project: @project)
-    User.current = User.find(member.id)
+    login_as_project_member([ :view_time_entries ], project: @project)
 
     response = @provider.version_info(version_ids: [ @version.id ])
 
     assert_equal @version.spent_hours, response.first[:spent_hours]
+  end
+
+  def test_version_info_estimated_hours_sums_only_visible_issues
+    Issue.where(fixed_version_id: @version.id).update_all(estimated_hours: 1)
+    hidden = Issue.create!(project: @project, tracker_id: 1, status_id: 1, priority_id: 4,
+                           subject: "hidden estimate", author_id: 2, is_private: true, estimated_hours: 40)
+    Issue.where(id: hidden.id).update_all(fixed_version_id: @version.id)
+    login_as_project_member([], project: @project)
+    assert_not hidden.visible?, "precondition"
+    expected = @version.visible_fixed_issues.estimated_hours
+
+    response = @provider.version_info(version_ids: [ @version.id ])
+
+    assert_equal expected, response.first[:estimated_hours]
+    assert_not_equal Version.find(@version.id).estimated_hours, response.first[:estimated_hours], "the hidden 40 hours must not be summed"
   end
 
   def test_version_info_description_mentions_the_omission

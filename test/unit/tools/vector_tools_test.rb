@@ -451,7 +451,7 @@ class RedmineAiHelper::Tools::VectorToolsTest < ActiveSupport::TestCase
         assert_equal 1, result.length
       end
 
-      should "handle issues that cause generate_issue_data to fail" do
+      should "raise when generate_issue_data fails instead of dropping the issue" do
         other_issue = Issue.find(2)
         other_issue.project.enable_module!(:ai_helper)
 
@@ -469,10 +469,7 @@ class RedmineAiHelper::Tools::VectorToolsTest < ActiveSupport::TestCase
         # Mock generate_issue_data to raise an error
         @vector_tools.stubs(:generate_issue_data).raises(NoMethodError.new("undefined method `id' for nil:NilClass"))
 
-        result = @vector_tools.find_similar_issues(issue_id: @issue.id, k: 10)
-
-        # Should return empty array when generate_issue_data fails
-        assert_equal 0, result.length
+        assert_raises(NoMethodError) { @vector_tools.find_similar_issues(issue_id: @issue.id, k: 10) }
       end
 
       should "return empty array when no results from vector search" do
@@ -662,12 +659,10 @@ class RedmineAiHelper::Tools::VectorToolsTest < ActiveSupport::TestCase
       setup do
         @issue = Issue.find(1)
         @issue.project.enable_module!(:ai_helper)
-        @member, = create_project_member([], project: @issue.project)
-        User.current = User.find(@member.id)
+        @member, = login_as_project_member([], project: @issue.project)
         @other_issue = Issue.find(2)
         @other_issue.update_columns(project_id: @issue.project_id)
-        create_issue_note(@issue, "VPRIV-QUERY foreign", user: User.find(2), private_notes: true)
-        create_issue_note(@issue, "VPRIV-QUERY own", user: @member, private_notes: true)
+        create_private_note_pair(@issue, @member, "VPRIV-QUERY")
         create_issue_note(@other_issue, "VPRIV-RESULT foreign", user: User.find(2), private_notes: true)
         @mock_db = mock("vector_db")
         @vector_tools.stubs(:vector_db).with(target: "issue").returns(@mock_db)

@@ -168,18 +168,13 @@ module RedmineAiHelper
             next unless result_issue.visible?
             next unless RedmineAiHelper::Util::PermissionChecker.data_accessible?(project: result_issue.project, all_projects_scope: flag)
 
-            begin
-              # Generate issue data using the same method as ask_with_filter
-              issue_data = generate_issue_data(result_issue)
-              # Add similarity score to the issue data
-              issue_data[:similarity_score] = (result["score"] * 100).round(1)
+            # Generate issue data using the same method as ask_with_filter. An error is raised, not
+            # skipped, so a visibility bug cannot make similar issues disappear silently.
+            issue_data = generate_issue_data(result_issue)
+            # Add similarity score to the issue data
+            issue_data[:similarity_score] = (result["score"] * 100).round(1)
 
-              similar_issues << issue_data
-            rescue => e
-              ai_helper_logger.warn("Failed to generate issue data for issue #{result_issue_id}: #{e.message}")
-              # Skip this issue if we can't generate its data
-              next
-            end
+            similar_issues << issue_data
           end
 
           ai_helper_logger.debug("Similar issues found: #{similar_issues.length} items")
@@ -229,14 +224,9 @@ module RedmineAiHelper
             next unless result_issue.visible?
             next unless RedmineAiHelper::Util::PermissionChecker.data_accessible?(project: result_issue.project, all_projects_scope: flag)
 
-            begin
-              issue_data = generate_issue_data(result_issue)
-              issue_data[:similarity_score] = (result["score"] * 100).round(1)
-              similar_issues << issue_data
-            rescue => e
-              ai_helper_logger.warn("Failed to generate issue data for issue #{result_issue_id}: #{e.message}")
-              next
-            end
+            issue_data = generate_issue_data(result_issue)
+            issue_data[:similarity_score] = (result["score"] * 100).round(1)
+            similar_issues << issue_data
           end
 
           ai_helper_logger.debug("Similar issues found by content: #{similar_issues.length} items")

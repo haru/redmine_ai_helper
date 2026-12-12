@@ -210,7 +210,8 @@ module RedmineAiHelper
             custom_fields: format_custom_fields(issue, user)
           }
           # Omit (not zero) the spent time keys when the user may not view spent time in the issue's project.
-          user.allowed_to?(:view_time_entries, issue.project) ? data : data.except(:spent_hours, :total_spent_hours)
+          data = data.except(*RedmineAiHelper::Util::IssueJson::SPENT_TIME_KEYS) unless user.allowed_to?(:view_time_entries, issue.project)
+          data
         end
       end
 

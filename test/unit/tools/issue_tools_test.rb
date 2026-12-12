@@ -52,10 +52,8 @@ class IssueToolsTest < ActiveSupport::TestCase
         @previous_user = User.current
         EnabledModule.find_or_create_by!(project_id: 1, name: "ai_helper")
         @issue = Issue.find(1)
-        @member, = create_project_member([], project: @issue.project)
-        create_issue_note(@issue, "VPRIV-TOOL foreign", user: User.find(2), private_notes: true)
-        create_issue_note(@issue, "VPRIV-TOOL own", user: @member, private_notes: true)
-        User.current = User.find(@member.id)
+        @member, = login_as_project_member([], project: @issue.project)
+        create_private_note_pair(@issue, @member, "VPRIV-TOOL")
       end
 
       teardown { User.current = @previous_user }

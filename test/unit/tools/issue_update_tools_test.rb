@@ -47,10 +47,8 @@ class IssueUpdateToolsTest < ActiveSupport::TestCase
 
   context "private notes in the returned issue data" do
     setup do
-      @member, = create_project_member([ :edit_issues ], project: Project.find(1))
-      create_issue_note(Issue.find(1), "VPRIV-UPD foreign", user: User.find(2), private_notes: true)
-      create_issue_note(Issue.find(1), "VPRIV-UPD own", user: @member, private_notes: true)
-      User.current = User.find(@member.id)
+      @member, = login_as_project_member([ :edit_issues ], project: Project.find(1))
+      create_private_note_pair(Issue.find(1), @member, "VPRIV-UPD")
     end
 
     should "exclude another user's private note and keep the actor's own from update_issue" do

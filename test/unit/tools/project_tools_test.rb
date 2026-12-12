@@ -758,8 +758,7 @@ class ProjectToolsTest < ActiveSupport::TestCase
 
   # Runs the block as a non-admin member holding only the given permissions.
   def as_member(permissions)
-    member, role = create_project_member(permissions, project: Project.find(1))
-    User.current = User.find(member.id)
+    member, role = login_as_project_member(permissions, project: Project.find(1))
     yield member, role
   end
 
@@ -774,6 +773,54 @@ class ProjectToolsTest < ActiveSupport::TestCase
 
       assert_equal visible.count, metrics[:issue_statistics][:total_issues]
       assert_not_includes metrics.to_json, "VPRIV-METRICS"
+    end
+  end
+
+  def test_get_metrics_with_a_date_range_counts_only_visible_issues
+    private_issue = Issue.create!(project: Project.find(1), tracker_id: 1, status_id: 1, priority_id: 4,
+                                  subject: "VPRIV-RANGE hidden", author_id: 2, is_private: true)
+    Issue.create!(project: Project.find(1), tracker_id: 1, status_id: 1, priority_id: 4, subject: "VPRIV-RANGE shown", author_id: 2)
+    as_member([]) do
+      visible_in_range = Project.find(1).issues.visible(User.current).where(created_on: 1.day.ago..1.day.from_now)
+      assert_not_includes visible_in_range.map(&:id), private_issue.id, "precondition"
+      assert_operator visible_in_range.count, :>, 0, "the searched range must contain visible issues"
+
+      metrics = @provider.get_metrics(project_id: 1, start_date: 1.day.ago.to_date.to_s, end_date: 1.day.from_now.to_date.to_s)
+
+      assert_equal visible_in_range.count, metrics[:issue_statistics][:total_issues]
+      assert_not_includes metrics.to_json, "VPRIV-RANGE"
+    end
+  end
+
+  def test_get_metrics_with_a_version_counts_only_visible_issues
+    version = Project.find(1).versions.first
+    private_issue = Issue.create!(project: Project.find(1), tracker_id: 1, status_id: 1, priority_id: 4,
+                                  subject: "VPRIV-VERSION hidden", author_id: 2, is_private: true)
+    shown_issue = Issue.create!(project: Project.find(1), tracker_id: 1, status_id: 1, priority_id: 4,
+                                subject: "VPRIV-VERSION shown", author_id: 2)
+    # update_columns: the version may not be selectable through validation (for example a closed version)
+    Issue.where(id: [ private_issue.id, shown_issue.id ]).update_all(fixed_version_id: version.id)
+    as_member([]) do
+      visible_in_version = Project.find(1).issues.visible(User.current).where(fixed_version_id: version.id)
+      assert_not_includes visible_in_version.map(&:id), private_issue.id, "precondition"
+      assert_operator visible_in_version.count, :>, 0
+
+      metrics = @provider.get_metrics(project_id: 1, version_id: version.id)
+
+      assert_equal visible_in_version.count, metrics[:issue_statistics][:total_issues]
+    end
+  end
+
+  def test_get_metrics_does_not_compute_repository_metrics_without_view_changesets
+    RedmineAiHelper::ProjectMetricsCalculator.any_instance.expects(:calculate_repository_metrics).never
+    as_member([]) { @provider.get_metrics(project_id: 1) }
+  end
+
+  def test_get_metrics_with_every_permission_has_the_keys_of_an_administrator
+    User.current = User.find(1)
+    admin_keys = @provider.get_metrics(project_id: 1).keys
+    as_member([ :view_time_entries, :view_changesets ]) do
+      assert_equal admin_keys, @provider.get_metrics(project_id: 1).keys
     end
   end
 

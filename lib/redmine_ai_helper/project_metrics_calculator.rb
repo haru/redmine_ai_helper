@@ -6,7 +6,8 @@ module RedmineAiHelper
   # Calculates project health metrics (repository, issue, timing, workload, quality,
   # progress, member, update-frequency, estimation-accuracy, and attachment metrics)
   # for ProjectTools#get_metrics. Extracted from ProjectTools to keep that class within
-  # the project's Metrics/ClassLength limit; behavior is unchanged.
+  # the project's Metrics/ClassLength limit; the extraction did not change behavior. Journal counts
+  # follow +User.current+'s visibility (see #calculate_update_frequency_metrics).
   class ProjectMetricsCalculator
     # The keys of {#calculate_workload_metrics} that derive from time entries. They are
     # removed (not zeroed) for a user who may not view spent time in the project.
@@ -261,7 +262,9 @@ module RedmineAiHelper
     end
 
     # Calculate journal update frequency and recency statistics for a set of issues.
-    # Journals are counted as Redmine shows them to +User.current+ (other users' private notes are not counted).
+    # Journals are counted as +Issue#visible_journals_with_index(User.current)+ returns them: another
+    # user's private note is not counted without view_private_notes, and neither is a journal that has
+    # no notes and no visible details.
     # @param issues [Array<Issue>, ActiveRecord::Relation] Issues to summarize.
     # @return [Hash] A hash containing update frequency metrics.
     def calculate_update_frequency_metrics(issues)

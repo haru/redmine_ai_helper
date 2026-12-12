@@ -37,8 +37,7 @@ class ProjectAgentTest < ActiveSupport::TestCase
       teardown { User.current = @previous_user }
 
       should "add no repository entries without view_changesets" do
-        member, = create_project_member([], project: @project)
-        User.current = User.find(member.id)
+        login_as_project_member([], project: @project)
         metrics_list = []
 
         @agent.send(:append_repository_metrics, @project, metrics_list)
@@ -47,8 +46,7 @@ class ProjectAgentTest < ActiveSupport::TestCase
       end
 
       should "add the 1 week and 1 month entries with view_changesets" do
-        member, = create_project_member([ :view_changesets ], project: @project)
-        User.current = User.find(member.id)
+        login_as_project_member([ :view_changesets ], project: @project)
         metrics_list = []
 
         @agent.send(:append_repository_metrics, @project, metrics_list)

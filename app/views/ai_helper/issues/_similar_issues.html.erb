@@ -39,7 +39,7 @@
             <%# A row without the :spent_hours key comes from a project whose spent time the
                 viewer may not see (IssueJson omits the key): no checkbox and no hours. %>
             <% if estimation[:available] && similar_issue.key?(:spent_hours) %>
-              <%# Default-unchecked when spent_hours is missing or zero, matching
+              <%# Default-unchecked when spent_hours is zero, matching
                   EffortEstimation.suggest which only counts issues with positive
                   spent_hours, so the server-rendered suggestion agrees with the
                   client-side recalculation over the checked rows. %>

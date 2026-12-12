@@ -59,8 +59,10 @@ module RedmineAiHelper
         end
 
         aggregate_history_suggestions(similar_issues)
-      rescue => e
-        ai_helper_logger.error "History-based suggestion error: #{e.message}"
+      rescue RubyLLM::Error, Faraday::Error => e
+        # Only failures of the external LLM / vector search call give an empty result;
+        # any other error (for example from the visibility rules) is raised.
+        ai_helper_logger.error "History-based suggestion error (issue ##{issue&.id.inspect}): #{e.class}: #{e.message}"
         { available: true, suggestions: [] }
       end
     end

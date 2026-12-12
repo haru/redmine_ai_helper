@@ -237,3 +237,8 @@ A concrete, checkable rule to apply when generating future code.
 | [CRF-151](./151-protocol-tests-did-not-pin-destination-and-entry-points.md) | Protocol tests did not pin the request host, the ignored case or the connection-test path | test-gap | Local AI review | Not yet |
 | [CRF-152](./152-stale-names-and-duplicated-rules-in-new-code.md) | A comment named a nonexistent method and the same rule was written in several places | readability | Local AI review | Not yet |
 | [CRF-153](./153-select-fixture-lacked-the-option-under-test.md) | A select fixture lacked the option a test assigned, so the gemini case checked nothing | test-gap | GitHub Copilot | Not yet |
+| [CRF-154](./154-catch-all-rescues-in-callers-hid-visibility-errors.md) | Catch-all rescues in callers turned visibility errors into empty results | error-handling | Local AI review | Not yet |
+| [CRF-155](./155-version-estimated-hours-summed-invisible-issues.md) | version_info summed the estimated hours of issues the viewer cannot see | permission | Local AI review | Not yet |
+| [CRF-156](./156-visibility-tests-missed-paths-and-could-not-fail.md) | Visibility tests skipped the date and version paths, one could not fail, and two were weak | test-gap | Local AI review | Not yet |
+| [CRF-157](./157-adr-and-comments-diverged-from-code-and-research.md) | ADR-085, research, YARD and wiki text diverged from the code and from research.md | doc-comment | Local AI review | Not yet |
+| [CRF-158](./158-spent-time-omission-written-four-ways-and-test-setup-duplicated.md) | The spent-time omission and the member-login test setup were written several different ways | readability | Local AI review | Not yet |
