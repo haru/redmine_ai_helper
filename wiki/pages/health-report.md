@@ -70,12 +70,9 @@ PDF and Markdown-zip export, server-side `md_to_html` rendering, the master-deta
 
 ## Field-level visibility
 
-`get_metrics` starts from the issues visible to the current user, omits the spent-time workload
-keys and `estimation_accuracy_metrics` without `view_time_entries`, omits `repository_metrics`
-without `view_changesets`, and counts only the journals Redmine shows that user (S079).
-`ProjectAgent#append_repository_metrics` adds the repository activity entries only with
-`view_changesets`, and the report prompts omit the repository section and the spent-time
-figures when they are absent instead of saying there is no repository (S079). Saved reports
+`get_metrics` and the repository entries follow the viewer's permissions, and the report prompts
+omit absent data instead of reporting zeros; see
+[Field-Level Visibility of AI Helper Data](./issue-data-field-visibility.md) (S079). Saved reports
 are not changed.
 
 ## Related

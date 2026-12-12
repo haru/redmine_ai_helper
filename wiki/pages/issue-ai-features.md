@@ -114,13 +114,5 @@ Details: [Issue Form Re-render Resilience](./issue-form-rerender-resilience.md)
 
 ## Field-level visibility of the issue data
 
-The issue data built for every feature (`read_issues`, similar issue search, create/update results,
-reply, summary and note prompts) follows Redmine's own visibility for `User.current`: other users'
-private notes, role-restricted custom fields (values and journal details) and revisions the user
-may not see are left out. `spent_hours` and `total_spent_hours` are removed (not zeroed) without
-`view_time_entries`, and the similar issues panel then shows no checkbox or hours for that row
-(S079; [ADR-085](../../docs/adr/085-ai-helper-data-follows-redmine-field-visibility.md)).
-`IssueContentAnalyzer#analyze` takes a required `viewer:` (`nil` for vector data creation drops every
-private note; the similar-issue query uses `User.current`). Vector data built before the fix may contain
-private note text, because the old analysis sent it to the LLM and `vector:regist` does not analyse
-unchanged issues again, so it must be rebuilt (S079).
+The issue data these features send to the LLM follows Redmine's visibility for the current user;
+see [Field-Level Visibility of AI Helper Data](./issue-data-field-visibility.md) (S079).
