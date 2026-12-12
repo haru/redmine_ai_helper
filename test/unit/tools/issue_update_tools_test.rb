@@ -45,6 +45,20 @@ class IssueUpdateToolsTest < ActiveSupport::TestCase
     end
   end
 
+  context "private notes in the returned issue data" do
+    setup do
+      @member, = login_as_project_member([ :edit_issues ], project: Project.find(1))
+      create_private_note_pair(Issue.find(1), @member, "VPRIV-UPD")
+    end
+
+    should "exclude another user's private note and keep the actor's own from update_issue" do
+      json = @provider.update_issue(issue_id: 1, subject: "visibility check").to_json
+
+      assert_includes json, "VPRIV-UPD own"
+      assert_not_includes json, "VPRIV-UPD foreign"
+    end
+  end
+
   context "IssueUpdateTools" do
     context "create_new_issue" do
       should "create issue" do

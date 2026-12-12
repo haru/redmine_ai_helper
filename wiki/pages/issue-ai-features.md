@@ -1,8 +1,8 @@
 ---
 title: Issue AI Features
 type: component
-sources: [S014, S017, S021, S035, S061, S064, S068, S075, S077]
-updated: 2026-12-11
+sources: [S014, S017, S021, S035, S061, S064, S068, S075, S077, S079]
+updated: 2026-12-12
 ---
 
 # Issue AI Features
@@ -111,3 +111,8 @@ Details: [Issue Form Re-render Resilience](./issue-form-rerender-resilience.md)
   [Inline Completion Request Flow](./inline-completion-request-flow.md) ·
   [Issue Summary Instructions & Role Gating](./issue-summary-instructions-role-gating.md) ·
   [Issue Summary Instructions: Prompt Template & Settings](./issue-summary-instructions-prompt-template.md)
+
+## Field-level visibility of the issue data
+
+The issue data these features send to the LLM follows Redmine's visibility for the current user;
+see [Field-Level Visibility of AI Helper Data](./issue-data-field-visibility.md) (S079).

@@ -1,7 +1,7 @@
 require File.expand_path("../../../test_helper", __FILE__)
 
 class ProjectToolsTest < ActiveSupport::TestCase
-  fixtures :projects, :projects_trackers, :trackers, :users, :repositories, :changesets, :changes, :issues, :issue_statuses, :enumerations, :issue_categories, :trackers
+  fixtures :projects, :projects_trackers, :trackers, :users, :repositories, :changesets, :changes, :issues, :issue_statuses, :enumerations, :issue_categories, :trackers, :roles, :members, :member_roles, :enabled_modules, :custom_fields, :time_entries
 
   def setup
     @provider = RedmineAiHelper::Tools::ProjectTools.new
@@ -754,6 +754,130 @@ class ProjectToolsTest < ActiveSupport::TestCase
 
     assert metrics[:repository_metrics]
     assert metrics[:repository_metrics].key?(:repository_available)
+  end
+
+  # Runs the block as a non-admin member holding only the given permissions.
+  def as_member(permissions)
+    member, role = login_as_project_member(permissions, project: Project.find(1))
+    yield member, role
+  end
+
+  def test_get_metrics_counts_only_issues_visible_to_the_user
+    private_issue = Issue.create!(project: Project.find(1), tracker_id: 1, status_id: 1, priority_id: 4,
+                                  subject: "VPRIV-METRICS hidden", author_id: 2, is_private: true)
+    as_member([]) do |_member, _role|
+      visible = Project.find(1).issues.visible(User.current)
+      assert_not_includes visible.map(&:id), private_issue.id, "precondition"
+
+      metrics = @provider.get_metrics(project_id: 1)
+
+      assert_equal visible.count, metrics[:issue_statistics][:total_issues]
+      assert_not_includes metrics.to_json, "VPRIV-METRICS"
+    end
+  end
+
+  def test_get_metrics_with_a_date_range_counts_only_visible_issues
+    private_issue = Issue.create!(project: Project.find(1), tracker_id: 1, status_id: 1, priority_id: 4,
+                                  subject: "VPRIV-RANGE hidden", author_id: 2, is_private: true)
+    Issue.create!(project: Project.find(1), tracker_id: 1, status_id: 1, priority_id: 4, subject: "VPRIV-RANGE shown", author_id: 2)
+    as_member([]) do
+      visible_in_range = Project.find(1).issues.visible(User.current).where(created_on: 1.day.ago..1.day.from_now)
+      assert_not_includes visible_in_range.map(&:id), private_issue.id, "precondition"
+      assert_operator visible_in_range.count, :>, 0, "the searched range must contain visible issues"
+
+      metrics = @provider.get_metrics(project_id: 1, start_date: 1.day.ago.to_date.to_s, end_date: 1.day.from_now.to_date.to_s)
+
+      assert_equal visible_in_range.count, metrics[:issue_statistics][:total_issues]
+      assert_not_includes metrics.to_json, "VPRIV-RANGE"
+    end
+  end
+
+  def test_get_metrics_with_a_version_counts_only_visible_issues
+    version = Project.find(1).versions.first
+    private_issue = Issue.create!(project: Project.find(1), tracker_id: 1, status_id: 1, priority_id: 4,
+                                  subject: "VPRIV-VERSION hidden", author_id: 2, is_private: true)
+    shown_issue = Issue.create!(project: Project.find(1), tracker_id: 1, status_id: 1, priority_id: 4,
+                                subject: "VPRIV-VERSION shown", author_id: 2)
+    # update_columns: the version may not be selectable through validation (for example a closed version)
+    Issue.where(id: [ private_issue.id, shown_issue.id ]).update_all(fixed_version_id: version.id)
+    as_member([]) do
+      visible_in_version = Project.find(1).issues.visible(User.current).where(fixed_version_id: version.id)
+      assert_not_includes visible_in_version.map(&:id), private_issue.id, "precondition"
+      assert_operator visible_in_version.count, :>, 0
+
+      metrics = @provider.get_metrics(project_id: 1, version_id: version.id)
+
+      assert_equal visible_in_version.count, metrics[:issue_statistics][:total_issues]
+    end
+  end
+
+  def test_get_metrics_does_not_compute_repository_metrics_without_view_changesets
+    RedmineAiHelper::ProjectMetricsCalculator.any_instance.expects(:calculate_repository_metrics).never
+    as_member([]) { @provider.get_metrics(project_id: 1) }
+  end
+
+  def test_get_metrics_with_every_permission_has_the_keys_of_an_administrator
+    User.current = User.find(1)
+    admin_keys = @provider.get_metrics(project_id: 1).keys
+    as_member([ :view_time_entries, :view_changesets ]) do
+      assert_equal admin_keys, @provider.get_metrics(project_id: 1).keys
+    end
+  end
+
+  def test_get_metrics_omits_spent_time_figures_without_view_time_entries
+    as_member([]) do
+      metrics = @provider.get_metrics(project_id: 1)
+
+      RedmineAiHelper::ProjectMetricsCalculator::SPENT_TIME_WORKLOAD_KEYS.each do |key|
+        assert_not metrics[:workload_metrics].key?(key), "#{key} must be omitted"
+      end
+      assert metrics[:workload_metrics].key?(:total_estimated_hours)
+      assert metrics[:workload_metrics].key?(:issues_with_estimates)
+      assert_not metrics.key?(:estimation_accuracy_metrics)
+    end
+  end
+
+  def test_get_metrics_keeps_spent_time_figures_with_view_time_entries
+    as_member([ :view_time_entries ]) do
+      metrics = @provider.get_metrics(project_id: 1)
+
+      RedmineAiHelper::ProjectMetricsCalculator::SPENT_TIME_WORKLOAD_KEYS.each do |key|
+        assert metrics[:workload_metrics].key?(key), "#{key} must be present"
+      end
+      assert metrics.key?(:estimation_accuracy_metrics)
+    end
+  end
+
+  def test_get_metrics_omits_repository_metrics_without_view_changesets
+    as_member([]) do
+      assert_not @provider.get_metrics(project_id: 1).key?(:repository_metrics)
+    end
+  end
+
+  def test_get_metrics_keeps_repository_metrics_with_view_changesets
+    as_member([ :view_changesets ]) do
+      assert @provider.get_metrics(project_id: 1).key?(:repository_metrics)
+    end
+  end
+
+  def test_read_project_hides_a_role_restricted_custom_field
+    field = ProjectCustomField.create!(name: "VPRIV restricted", field_format: "string", visible: false, role_ids: [ 1 ])
+    Project.find(1).update!(custom_field_values: { field.id.to_s => "secret value" })
+    as_member([]) do
+      response = @provider.read_project(project_id: 1)
+      assert_not_includes response[:custom_fields].map { |f| f[:id] }, field.id
+    end
+  end
+
+  def test_read_project_shows_a_role_restricted_custom_field_to_that_role
+    field = ProjectCustomField.create!(name: "VPRIV restricted", field_format: "string", visible: false, role_ids: [ 1 ])
+    Project.find(1).update!(custom_field_values: { field.id.to_s => "secret value" })
+    as_member([]) do |member, _role|
+      Member.find_by(user_id: member.id, project_id: 1).member_roles.create!(role: Role.find(1))
+      User.current = User.find(member.id)
+      response = @provider.read_project(project_id: 1)
+      assert_includes response[:custom_fields].map { |f| f[:id] }, field.id
+    end
   end
 
   def test_get_metrics_invalid_project

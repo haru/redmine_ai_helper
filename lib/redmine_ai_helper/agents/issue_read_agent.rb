@@ -652,8 +652,8 @@ module RedmineAiHelper
             ([ journal_data[:created_on], journal_data[:id] ] <=> [ journal.created_on, journal.id ]) == -1
           end
         end
-        # Journals come back from the has_many association in undefined order,
-        # so sort by [created_on, id] newest first; the id breaks ties between
+        # The journals of issue_data come oldest first (created_on, id), so sort
+        # by [created_on, id] newest first; the id breaks ties between
         # journals created in the same second. The cap comes last, after the
         # "earlier than the edited comment" filter.
         candidates = candidates.sort_by { |journal_data| [ journal_data[:created_on], journal_data[:id] ] }.reverse

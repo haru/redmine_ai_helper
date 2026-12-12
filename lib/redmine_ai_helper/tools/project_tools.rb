@@ -77,7 +77,7 @@ module RedmineAiHelper
               description: child.description
             }
           end,
-          custom_fields: format_project_custom_fields(project),
+          custom_fields: format_project_custom_fields(project, User.current),
           last_activity_date: project.last_activity_date
         }
         project_json
@@ -248,7 +248,7 @@ module RedmineAiHelper
         end
       end
 
-      define_function :get_metrics, description: "REQUIRED FIRST STEP: Get comprehensive project health metrics for a specific project. You MUST call this function BEFORE generating any project health report. Returns essential raw data including issue statistics, timing metrics, workload distribution, quality metrics, progress metrics, and team metrics that are absolutely necessary for accurate health analysis." do
+      define_function :get_metrics, description: "REQUIRED FIRST STEP: Get comprehensive project health metrics for a specific project. You MUST call this function BEFORE generating any project health report. Returns essential raw data including issue statistics, timing metrics, workload distribution, quality metrics, progress metrics, and team metrics that are absolutely necessary for accurate health analysis. Spent time figures (the spent-time workload keys and estimation_accuracy_metrics) are omitted when the current user may not view spent time in the project, and repository_metrics is omitted when the user may not view repository changes." do
         property :project_id, type: "integer", description: "The project ID to get health metrics for.", required: true
         property :version_id, type: "integer", description: "The version ID to filter metrics by. If not specified, returns metrics for all versions.", required: false
         property :start_date, type: "string", description: "Start date for metrics collection in YYYY-MM-DD format. If not specified, uses 30 days ago.", required: false
@@ -263,9 +263,12 @@ module RedmineAiHelper
       # @param version_id [Integer, nil] The version ID to filter metrics by.
       # @param start_date [String, nil] Start date in YYYY-MM-DD format (defaults to 30 days ago).
       # @param end_date [String, nil] End date in YYYY-MM-DD format (defaults to today).
-      # @return [Hash] A hash containing comprehensive project metrics including issue statistics,
-      #   timing metrics, workload metrics, quality metrics, progress metrics, member metrics,
-      #   update frequency metrics, estimation accuracy metrics, attachment metrics, and issue list.
+      # @return [Hash] A hash containing project metrics for the issues visible to the current user:
+      #   issue statistics, timing metrics, workload metrics, quality metrics, progress metrics,
+      #   member metrics, update frequency metrics and attachment metrics. Without view_time_entries
+      #   the workload metrics lack the keys in ProjectMetricsCalculator::SPENT_TIME_WORKLOAD_KEYS and
+      #   there is no estimation_accuracy_metrics key; without view_changesets there is no
+      #   repository_metrics key.
       def get_metrics(project_id:, version_id: nil, start_date: nil, end_date: nil)
         ai_helper_logger.info "get_metrics called with args: project_id=#{project_id}, version_id=#{version_id}, start_date=#{start_date}, end_date=#{end_date}"
 
@@ -276,28 +279,27 @@ module RedmineAiHelper
 
           start_date_obj = start_date ? Date.parse(start_date) : nil
           end_date_obj = end_date ? Date.parse(end_date) : nil
+          user = User.current
+          visible_issues = project.issues.visible(user)
 
           if start_date_obj || end_date_obj
             start_date_obj ||= 30.days.ago.to_date
             end_date_obj ||= Date.current
-            issues_scope = project.issues.where(created_on: start_date_obj.beginning_of_day..end_date_obj.end_of_day)
+            issues_scope = visible_issues.where(created_on: start_date_obj.beginning_of_day..end_date_obj.end_of_day)
           else
             start_date_obj = nil
             end_date_obj = nil
-            issues_scope = project.issues
+            issues_scope = visible_issues
           end
           issues_scope = issues_scope.where(fixed_version_id: version_id) if version_id
 
           # Limit the number of issues to prevent memory issues and long processing times
           # For health reports, we typically don't need more than 10,000 issues for meaningful analysis
-          issues = issues_scope.includes(:status, :priority, :tracker, :assigned_to, :author, :fixed_version, :time_entries, :journals, :attachments).limit(10000)
+          issues = issues_scope.includes(:status, :priority, :tracker, :assigned_to, :author, :fixed_version, :time_entries, :attachments).limit(10000)
 
           metrics_calculator = RedmineAiHelper::ProjectMetricsCalculator.new
-          repository_metrics = if version_id
-            {}
-          else
-            metrics_calculator.calculate_repository_metrics(project, start_date: start_date_obj, end_date: end_date_obj)
-          end
+          can_view_time = user.allowed_to?(:view_time_entries, project)
+          can_view_changesets = user.allowed_to?(:view_changesets, project)
 
           metrics = {
             project_info: {
@@ -319,10 +321,12 @@ module RedmineAiHelper
             progress_metrics: metrics_calculator.calculate_progress_metrics(issues),
             member_metrics: metrics_calculator.calculate_member_metrics(issues),
             update_frequency_metrics: metrics_calculator.calculate_update_frequency_metrics(issues),
-            estimation_accuracy_metrics: metrics_calculator.calculate_estimation_accuracy_metrics(issues),
+            # Spent time and repository figures are omitted (not zeroed) without the matching permission.
+            **(can_view_time ? { estimation_accuracy_metrics: metrics_calculator.calculate_estimation_accuracy_metrics(issues) } : {}),
             attachment_metrics: metrics_calculator.calculate_attachment_metrics(issues),
-            repository_metrics: repository_metrics
+            **(can_view_changesets ? { repository_metrics: repository_metrics_for(metrics_calculator, project, version_id, start_date_obj, end_date_obj) } : {})
           }
+          metrics[:workload_metrics] = metrics[:workload_metrics].except(*RedmineAiHelper::ProjectMetricsCalculator::SPENT_TIME_WORKLOAD_KEYS) unless can_view_time
 
           ai_helper_logger.info "get_metrics returning: #{metrics.to_json}"
           # ToolResponse.create_success metrics
@@ -434,8 +438,25 @@ module RedmineAiHelper
         end
       end
 
-      def format_project_custom_fields(project)
-        project.custom_field_values.map do |cfv|
+      # Repository metrics of the project; empty for a version, because changesets are not tied to versions.
+      # @param calculator [RedmineAiHelper::ProjectMetricsCalculator] The calculator.
+      # @param project [Project] The project.
+      # @param version_id [Integer, nil] The version the metrics are limited to.
+      # @param start_date [Date, nil] Start of the period.
+      # @param end_date [Date, nil] End of the period.
+      # @return [Hash] The repository metrics.
+      def repository_metrics_for(calculator, project, version_id, start_date, end_date)
+        return {} if version_id
+
+        calculator.calculate_repository_metrics(project, start_date: start_date, end_date: end_date)
+      end
+
+      # Format the project custom field values the user may see.
+      # @param project [Project] The project.
+      # @param user [User] The user whose visibility applies.
+      # @return [Array<Hash>] id, name and value of each visible custom field.
+      def format_project_custom_fields(project, user)
+        project.visible_custom_field_values(user).map do |cfv|
           { id: cfv.custom_field.id, name: cfv.custom_field.name, value: cfv.value }
         end
       end

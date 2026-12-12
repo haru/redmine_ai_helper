@@ -40,7 +40,9 @@ template: |
           - If no repository is configured for the project: Completely omit the repository metrics section
           - If repository exists but access fails: State "Repository data unavailable due to access error" without further analysis
           - If repository exists with zero commits: State "0 commits" and provide brief context (e.g., "newly created repository")
+          - If the data contains no repository_metrics at all: Completely omit the repository metrics section and do not state that the project has no repository (the data may be hidden from the current user)
           - Never generate speculative repository analysis without actual data
+          - If spent-time figures (for example total_spent_hours or estimation_accuracy_metrics) are absent from the data: Omit those figures and the estimation accuracy analysis; never report them as 0 hours
      9. Important: Never use placeholder values such as "XX", "[number]", or "[people]". If data is unavailable or zero, do the following:
           - Completely omit that specific metric from the report
           - Clearly state that the data is unavailable (e.g., "No data", "Unavailable")

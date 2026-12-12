@@ -213,6 +213,17 @@ module ProjectMemberTestHelper
     [ user, role ]
   end
 
+  # Like {#create_project_member}, and also makes the member +User.current+. The user is loaded
+  # again so that no permission cached on the created object is used.
+  # @param permissions [Array<Symbol>] permissions added to the base ones
+  # @param options [Hash] the keywords of {#create_project_member}
+  # @return [Array(User, Role)] the new member and the role
+  def login_as_project_member(permissions, **options)
+    user, role = create_project_member(permissions, **options)
+    User.current = User.find(user.id)
+    [ user, role ]
+  end
+
   # Makes a user a member of the project through a new role that holds exactly
   # the given permissions, with no stubbing of allowed_to?. Unlike
   # {#create_project_member} it adds no base permissions, so a test can show that
@@ -405,3 +416,50 @@ module IssueContentAnalysisHelper
   end
 end
 ActiveSupport.on_load(:active_support_test_case) { include IssueContentAnalysisHelper }
+
+# Fixtures for the issue data visibility tests: private notes, role-restricted
+# custom fields, time entries and revisions.
+module IssueVisibilityTestHelper
+  # Creates a journal with a note, optionally private.
+  # @param issue [Issue] the issue to add the journal to
+  # @param notes [String] the note text
+  # @param user [User] the journal author
+  # @param private_notes [Boolean] whether the note is private
+  # @return [Journal] the created journal
+  def create_issue_note(issue, notes, user: User.find(1), private_notes: false)
+    Journal.create!(journalized: issue, user: user, notes: notes, private_notes: private_notes, created_on: Time.current)
+  end
+
+  # Creates one private note by another user and one by the viewer on an issue.
+  # @param issue [Issue] the issue to add the notes to
+  # @param viewer [User] the author of the "own" note
+  # @param prefix [String] a marker that starts both note texts ("<prefix> foreign", "<prefix> own")
+  # @param author [User] the author of the "foreign" note
+  # @return [Array(Journal, Journal)] the foreign and the own journal
+  def create_private_note_pair(issue, viewer, prefix, author: User.find(2))
+    [ create_issue_note(issue, "#{prefix} foreign", user: author, private_notes: true),
+      create_issue_note(issue, "#{prefix} own", user: viewer, private_notes: true) ]
+  end
+
+  # Creates an issue custom field visible only to the given roles.
+  # @param roles [Array<Role>] the roles that can see the field
+  # @param project [Project] the project the field is enabled for
+  # @param tracker [Tracker] the tracker the field is enabled for
+  # @return [IssueCustomField] the created field
+  def create_role_restricted_issue_custom_field(roles, project: Project.find(1), tracker: Tracker.find(1))
+    IssueCustomField.create!(
+      name: "Restricted #{SecureRandom.hex(4)}", field_format: "string", is_for_all: false,
+      visible: false, role_ids: roles.map(&:id), project_ids: [ project.id ], tracker_ids: [ tracker.id ]
+    )
+  end
+
+  # Creates a time entry on an issue.
+  # @param issue [Issue] the issue the time is spent on
+  # @param hours [Numeric] the spent hours
+  # @return [TimeEntry] the created entry
+  def create_issue_time_entry(issue, hours: 2.5)
+    TimeEntry.create!(project: issue.project, issue: issue, user: User.find(2), hours: hours,
+                      spent_on: Time.zone.today, activity: TimeEntryActivity.first!)
+  end
+end
+ActiveSupport.on_load(:active_support_test_case) { include IssueVisibilityTestHelper }

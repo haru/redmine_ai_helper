@@ -2,10 +2,54 @@ require File.expand_path("../../test_helper", __FILE__)
 require "redmine_ai_helper/project_metrics_calculator"
 
 class RedmineAiHelper::ProjectMetricsCalculatorTest < ActiveSupport::TestCase
-  fixtures :projects, :projects_trackers, :trackers, :users, :repositories, :changesets, :changes, :issues, :issue_statuses, :enumerations, :issue_categories, :trackers
+  fixtures :projects, :projects_trackers, :trackers, :users, :repositories, :changesets, :changes, :issues, :issue_statuses, :enumerations, :issue_categories, :trackers, :roles, :members, :member_roles, :enabled_modules, :journals
 
   def setup
     @calculator = RedmineAiHelper::ProjectMetricsCalculator.new
+  end
+
+  def test_spent_time_workload_keys_are_exactly_the_time_entry_dependent_keys
+    issues = Issue.where(project_id: 1)
+    keys = @calculator.calculate_workload_metrics(issues).keys
+
+    assert_equal %i[total_estimated_hours issues_with_estimates].sort,
+                 (keys - RedmineAiHelper::ProjectMetricsCalculator::SPENT_TIME_WORKLOAD_KEYS).sort
+    assert_empty RedmineAiHelper::ProjectMetricsCalculator::SPENT_TIME_WORKLOAD_KEYS - keys
+    assert_equal %i[total_spent_hours estimation_accuracy issues_with_time_entries estimated_vs_actual_details average_estimation_variance].sort,
+                 RedmineAiHelper::ProjectMetricsCalculator::SPENT_TIME_WORKLOAD_KEYS.sort
+  end
+
+  def test_update_frequency_counts_only_journals_visible_to_the_user
+    issue = Issue.find(1)
+    issue.journals.destroy_all
+    member, = login_as_project_member([], project: issue.project)
+    create_issue_note(issue, "public", user: User.find(2))
+    create_private_note_pair(issue, member, "private")
+    metrics = @calculator.calculate_update_frequency_metrics(Issue.where(id: issue.id))
+
+    assert_equal 2, metrics[:total_updates], "public + own private; the foreign private note is not counted"
+  ensure
+    User.current = nil
+  end
+
+  def test_update_frequency_counts_a_journal_with_only_a_role_hidden_custom_field_change_for_a_permitted_member_only
+    issue = Issue.find(1)
+    issue.journals.destroy_all
+    permitted, permitted_role = create_project_member([])
+    restricted, = create_project_member([])
+    field = create_role_restricted_issue_custom_field([ permitted_role ])
+    journal = Journal.create!(journalized: issue, user: User.find(2), notes: "", created_on: Time.current)
+    JournalDetail.create!(journal: journal, property: "cf", prop_key: field.id.to_s, old_value: "a", value: "b")
+
+    User.current = User.find(restricted.id)
+    restricted_metrics = @calculator.calculate_update_frequency_metrics(Issue.where(id: issue.id))
+    User.current = User.find(permitted.id)
+    permitted_metrics = @calculator.calculate_update_frequency_metrics(Issue.where(id: issue.id))
+
+    assert_equal 0, restricted_metrics[:total_updates], "the only change is to a field this member cannot see"
+    assert_equal 1, permitted_metrics[:total_updates]
+  ensure
+    User.current = nil
   end
 
   def test_calculate_repository_metrics_is_public

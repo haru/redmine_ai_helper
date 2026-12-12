@@ -22,3 +22,4 @@ template: |
       - Code contribution health indicators
       - Active/inactive development periods
     - Make it clear that repository data represents the entire project, not individual versions
+    - If no repository metrics are present in the data, omit this section and do not state that the project has no repository

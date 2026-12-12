@@ -1,7 +1,7 @@
 require File.expand_path("../../../test_helper", __FILE__)
 
 class RedmineAiHelper::Tools::VectorToolsTest < ActiveSupport::TestCase
-  fixtures :projects, :issues, :issue_statuses, :trackers, :enumerations, :users, :issue_categories, :versions, :custom_fields, :wikis, :wiki_pages
+  fixtures :projects, :issues, :issue_statuses, :trackers, :enumerations, :users, :issue_categories, :versions, :custom_fields, :wikis, :wiki_pages, :members, :member_roles, :roles, :enabled_modules, :journals
 
   context "VectorTools" do
     setup do
@@ -451,7 +451,7 @@ class RedmineAiHelper::Tools::VectorToolsTest < ActiveSupport::TestCase
         assert_equal 1, result.length
       end
 
-      should "handle issues that cause generate_issue_data to fail" do
+      should "raise when generate_issue_data fails instead of dropping the issue" do
         other_issue = Issue.find(2)
         other_issue.project.enable_module!(:ai_helper)
 
@@ -469,10 +469,7 @@ class RedmineAiHelper::Tools::VectorToolsTest < ActiveSupport::TestCase
         # Mock generate_issue_data to raise an error
         @vector_tools.stubs(:generate_issue_data).raises(NoMethodError.new("undefined method `id' for nil:NilClass"))
 
-        result = @vector_tools.find_similar_issues(issue_id: @issue.id, k: 10)
-
-        # Should return empty array when generate_issue_data fails
-        assert_equal 0, result.length
+        assert_raises(NoMethodError) { @vector_tools.find_similar_issues(issue_id: @issue.id, k: 10) }
       end
 
       should "return empty array when no results from vector search" do
@@ -580,7 +577,7 @@ class RedmineAiHelper::Tools::VectorToolsTest < ActiveSupport::TestCase
       should "perform similarity search with hybrid query" do
         # Mock the IssueContentAnalyzer to return analysis result
         RedmineAiHelper::Vector::IssueContentAnalyzer.expects(:new).returns(@mock_analyzer)
-        @mock_analyzer.expects(:analyze).with(@issue).returns(@analysis_result)
+        @mock_analyzer.expects(:analyze).with(@issue, viewer: User.current).returns(@analysis_result)
 
         # Expect the query to be in hybrid format (Summary + Keywords + Title)
         expected_query_pattern = /Summary:.*Keywords:.*Title:/m
@@ -594,7 +591,7 @@ class RedmineAiHelper::Tools::VectorToolsTest < ActiveSupport::TestCase
       should "include summary and keywords in query" do
         # Mock the IssueContentAnalyzer
         RedmineAiHelper::Vector::IssueContentAnalyzer.expects(:new).returns(@mock_analyzer)
-        @mock_analyzer.expects(:analyze).with(@issue).returns(@analysis_result)
+        @mock_analyzer.expects(:analyze).with(@issue, viewer: User.current).returns(@analysis_result)
 
         # Capture the query passed to similarity_search
         captured_query = nil
@@ -619,7 +616,7 @@ class RedmineAiHelper::Tools::VectorToolsTest < ActiveSupport::TestCase
         # so anything it raises (e.g. an invalid attachment) must surface.
         mock_analyzer_that_fails = mock("failing_analyzer")
         RedmineAiHelper::Vector::IssueContentAnalyzer.expects(:new).returns(mock_analyzer_that_fails)
-        mock_analyzer_that_fails.expects(:analyze).with(@issue).raises(EncodingError.new("attachment #9 is not valid UTF-8"))
+        mock_analyzer_that_fails.expects(:analyze).with(@issue, viewer: User.current).raises(EncodingError.new("attachment #9 is not valid UTF-8"))
         @mock_db.expects(:similarity_search).never
 
         assert_raises(EncodingError) { @vector_tools.find_similar_issues(issue_id: @issue.id, k: 10) }
@@ -655,6 +652,47 @@ class RedmineAiHelper::Tools::VectorToolsTest < ActiveSupport::TestCase
         @vector_tools.find_similar_issues(issue_id: @issue.id, k: 10)
 
         assert_equal [ "VJORD-A", "VJORD-B", "VJORD-C" ], captured[:prompt].scan(/VJORD-[A-Z]/)
+      end
+    end
+
+    context "private notes for a member without view_private_notes" do
+      setup do
+        @issue = Issue.find(1)
+        @issue.project.enable_module!(:ai_helper)
+        @member, = login_as_project_member([], project: @issue.project)
+        @other_issue = Issue.find(2)
+        @other_issue.update_columns(project_id: @issue.project_id)
+        create_private_note_pair(@issue, @member, "VPRIV-QUERY")
+        create_issue_note(@other_issue, "VPRIV-RESULT foreign", user: User.find(2), private_notes: true)
+        @mock_db = mock("vector_db")
+        @vector_tools.stubs(:vector_db).with(target: "issue").returns(@mock_db)
+        @mock_db.stubs(:client).returns(true)
+        @setting.stubs(:attachment_send_enabled?).returns(true)
+        @setting.stubs(:attachment_max_size_mb).returns(1)
+        @mock_logger.stubs(:warn)
+      end
+
+      should "build the similarity query without another user's private note" do
+        mock_provider = mock("llm_provider")
+        mock_provider.stubs(:supports_structured_output?).returns(false)
+        RedmineAiHelper::LlmProvider.stubs(:get_llm_provider).returns(mock_provider)
+        captured = capture_issue_content_analysis_prompt
+        @mock_db.stubs(:similarity_search).returns([])
+
+        @vector_tools.find_similar_issues(issue_id: @issue.id, k: 10)
+
+        assert_includes captured[:prompt], "VPRIV-QUERY own"
+        assert_not_includes captured[:prompt], "VPRIV-QUERY foreign"
+      end
+
+      should "return similar issue data without another user's private note" do
+        RedmineAiHelper::Vector::IssueContentAnalyzer.stubs(:new).returns(stub(analyze: { summary: "s", keywords: [] }))
+        @mock_db.stubs(:similarity_search).returns([ { "payload" => { "issue_id" => @other_issue.id }, "score" => 0.9 } ])
+
+        result = @vector_tools.find_similar_issues(issue_id: @issue.id, k: 10)
+
+        assert_equal([ @other_issue.id ], result.map { |r| r[:id] })
+        assert_not_includes result.to_json, "VPRIV-RESULT"
       end
     end
 
