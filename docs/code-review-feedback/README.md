@@ -236,3 +236,4 @@ A concrete, checkable rule to apply when generating future code.
 | [CRF-150](./150-unchanged-behaviour-claim-omitted-known-exception.md) | Docs said behaviour was unchanged and narrowed a library claim without checking | doc-comment | Local AI review | Not yet |
 | [CRF-151](./151-protocol-tests-did-not-pin-destination-and-entry-points.md) | Protocol tests did not pin the request host, the ignored case or the connection-test path | test-gap | Local AI review | Not yet |
 | [CRF-152](./152-stale-names-and-duplicated-rules-in-new-code.md) | A comment named a nonexistent method and the same rule was written in several places | readability | Local AI review | Not yet |
+| [CRF-153](./153-select-fixture-lacked-the-option-under-test.md) | A select fixture lacked the option a test assigned, so the gemini case checked nothing | test-gap | GitHub Copilot | Not yet |

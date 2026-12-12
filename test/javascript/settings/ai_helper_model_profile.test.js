@@ -183,7 +183,7 @@ describe("AiHelperModelProfile.initForm (from _form.html.erb)", () => {
 
     const llmTypeSelect = document.createElement("select");
     llmTypeSelect.id = "ai_helper_model_profile_llm_type";
-    ["openai", "openai_compatible", "azure_openai", "anthropic"].forEach((v) => {
+    ["openai", "openai_compatible", "azure_openai", "anthropic", "gemini"].forEach((v) => {
       const opt = document.createElement("option");
       opt.value = v;
       llmTypeSelect.appendChild(opt);
@@ -269,6 +269,8 @@ describe("AiHelperModelProfile.initForm (from _form.html.erb)", () => {
     async (llmType) => {
       const { llmTypeSelect, apiProtocolElement } = addFormMarkup();
       llmTypeSelect.value = llmType;
+      // An absent option would silently yield "", so pin the selection first.
+      expect(llmTypeSelect.value).toBe(llmType);
       await loadScript("assets/javascripts/settings/ai_helper_model_profile");
       window.AiHelperModelProfile.initForm();
 
