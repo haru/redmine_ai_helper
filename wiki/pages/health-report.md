@@ -72,8 +72,10 @@ PDF and Markdown-zip export, server-side `md_to_html` rendering, the master-deta
 
 `get_metrics` and the repository entries follow the viewer's permissions, and the report prompts
 omit absent data instead of reporting zeros; see
-[Field-Level Visibility of AI Helper Data](./issue-data-field-visibility.md) (S079). Saved reports
-are not changed.
+[Field-Level Visibility of AI Helper Data](./issue-data-field-visibility.md) (S079). The metrics are
+limited to what the requesting user may see when a report is created. Who may read a saved report
+does not change: every user who can use AI Helper in the project can read it, so a report created by
+a user with more permissions stays readable by users with fewer.
 
 ## Related
 

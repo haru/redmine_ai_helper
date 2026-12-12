@@ -242,3 +242,4 @@ A concrete, checkable rule to apply when generating future code.
 | [CRF-156](./156-visibility-tests-missed-paths-and-could-not-fail.md) | Visibility tests skipped the date and version paths, one could not fail, and two were weak | test-gap | Local AI review | Not yet |
 | [CRF-157](./157-adr-and-comments-diverged-from-code-and-research.md) | ADR-085, research, YARD and wiki text diverged from the code and from research.md | doc-comment | Local AI review | Not yet |
 | [CRF-158](./158-spent-time-omission-written-four-ways-and-test-setup-duplicated.md) | The spent-time omission and the member-login test setup were written several different ways | readability | Local AI review | Not yet |
+| [CRF-159](./159-journal-count-test-missed-role-hidden-custom-field-changes.md) | Journal-count test covered private notes but not role-hidden custom-field changes | test-gap | GitHub Copilot | Not yet |

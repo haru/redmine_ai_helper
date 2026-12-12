@@ -32,6 +32,26 @@ class RedmineAiHelper::ProjectMetricsCalculatorTest < ActiveSupport::TestCase
     User.current = nil
   end
 
+  def test_update_frequency_counts_a_journal_with_only_a_role_hidden_custom_field_change_for_a_permitted_member_only
+    issue = Issue.find(1)
+    issue.journals.destroy_all
+    permitted, permitted_role = create_project_member([])
+    restricted, = create_project_member([])
+    field = create_role_restricted_issue_custom_field([ permitted_role ])
+    journal = Journal.create!(journalized: issue, user: User.find(2), notes: "", created_on: Time.current)
+    JournalDetail.create!(journal: journal, property: "cf", prop_key: field.id.to_s, old_value: "a", value: "b")
+
+    User.current = User.find(restricted.id)
+    restricted_metrics = @calculator.calculate_update_frequency_metrics(Issue.where(id: issue.id))
+    User.current = User.find(permitted.id)
+    permitted_metrics = @calculator.calculate_update_frequency_metrics(Issue.where(id: issue.id))
+
+    assert_equal 0, restricted_metrics[:total_updates], "the only change is to a field this member cannot see"
+    assert_equal 1, permitted_metrics[:total_updates]
+  ensure
+    User.current = nil
+  end
+
   def test_calculate_repository_metrics_is_public
     project = Project.find(1)
     # Should be able to call without send
