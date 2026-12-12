@@ -2,7 +2,7 @@ require File.expand_path("../../../test_helper", __FILE__)
 
 class IssueSearchToolsTest < ActiveSupport::TestCase
   fixtures :projects, :issues, :issue_statuses, :trackers, :enumerations, :users, :issue_categories, :versions, :custom_fields,
-           :enabled_modules, :roles, :members, :member_roles
+           :enabled_modules, :roles, :members, :member_roles, :time_entries, :projects_trackers
 
   def setup
     @provider = RedmineAiHelper::Tools::IssueSearchTools.new
@@ -11,6 +11,79 @@ class IssueSearchToolsTest < ActiveSupport::TestCase
     # used by every search test below.
     EnabledModule.create!(project_id: 1, name: "ai_helper")
     Role.find(1).add_permission!(:view_ai_helper)
+  end
+
+  def found_issue
+    User.current = User.find(@member.id)
+    @provider.search_issues(project_id: 1)[:issues].find { |i| i[:id] == 1 }
+  end
+
+  context "search_issues visibility" do
+    setup do
+      @previous_user = User.current
+      @project = Project.find(1)
+      @issue = Issue.find(1)
+      create_issue_time_entry(@issue)
+      @field = create_role_restricted_issue_custom_field([ Role.find(1) ])
+      @issue.reload
+      @issue.custom_field_values = { @field.id.to_s => "VPRIV-SEARCH value" }
+      @issue.save!
+      @member, @role = create_project_member([], project: @project)
+    end
+
+    teardown { User.current = @previous_user }
+
+    should "omit spent_hours without view_time_entries" do
+      assert_not found_issue.key?(:spent_hours)
+    end
+
+    should "omit total_spent_hours without view_time_entries" do
+      assert_not found_issue.key?(:total_spent_hours)
+    end
+
+    should "keep estimated hours" do
+      assert found_issue.key?(:total_estimated_hours)
+    end
+
+    should "include spent hours with view_time_entries" do
+      @role.add_permission!(:view_time_entries)
+      item = found_issue
+      assert item.key?(:spent_hours)
+      assert item.key?(:total_spent_hours)
+    end
+
+    should "decide per item project" do
+      other_project = Project.find(3)
+      other_project.enable_module!(:time_tracking)
+      other_project.enable_module!(:ai_helper)
+      create_project_member([], project: other_project, user: @member)
+      other_issue = Issue.create!(project: other_project, tracker_id: 1, status_id: 1, priority_id: 4, subject: "other project", author_id: 2)
+      @role.add_permission!(:view_time_entries)
+      User.current = User.find(@member.id)
+      AiHelperSetting.stubs(:all_projects_scope?).returns(true)
+
+      issues = @provider.search_issues(limit: 100)[:issues]
+
+      with_permission = issues.find { |i| i[:id] == 1 }
+      other = issues.find { |i| i[:id] == other_issue.id }
+      assert with_permission.key?(:spent_hours), "member project: allowed"
+      assert other, "the issue of the other project must be found"
+      assert_not other.key?(:spent_hours), "other project: the member has no view_time_entries there"
+    end
+
+    should "hide a role-restricted custom field" do
+      assert_not_includes found_issue[:custom_fields].map { |f| f[:id] }, @field.id
+    end
+
+    should "show a role-restricted custom field to the role" do
+      Member.find_by(user_id: @member.id, project_id: 1).member_roles.create!(role: Role.find(1))
+      assert_includes found_issue[:custom_fields].map { |f| f[:id] }, @field.id
+    end
+
+    should "say in the description that spent hours are omitted without permission" do
+      description = RedmineAiHelper::Tools::IssueSearchTools.tool_classes.find { |c| c.new.name.to_s.end_with?("search_issues") }.new.description
+      assert_match(/spent_hours.*omitted.*spent time/m, description)
+    end
   end
 
   context "search_issues" do

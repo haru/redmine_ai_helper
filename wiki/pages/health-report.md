@@ -1,8 +1,8 @@
 ---
 title: Project Health Report
 type: component
-sources: [S002, S003, S011, S038, S049, S050, S051, S054]
-updated: 2026-11-21
+sources: [S002, S003, S011, S038, S049, S050, S051, S054, S079]
+updated: 2026-12-12
 ---
 
 # Project Health Report
@@ -66,6 +66,13 @@ export zip and gotchas: [Health Report Charts](./health-report-charts.md).
 ## Export, UI & REST API
 
 PDF and Markdown-zip export, server-side `md_to_html` rendering, the master-detail view and the `POST .../health_report.json` REST API are on [Health Report Export, UI & REST API](./health-report-export-and-api.md) (S002, S011, S038, S049, S051).
+
+## Field-level visibility
+
+`get_metrics` starts from the issues visible to the current user, omits the spent-time workload
+keys and `estimation_accuracy_metrics` without `view_time_entries`, omits `repository_metrics`
+without `view_changesets`, and counts only the journals Redmine shows that user (S079). Saved
+reports are not changed.
 
 ## Related
 

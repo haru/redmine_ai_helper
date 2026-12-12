@@ -271,7 +271,7 @@ module RedmineAiHelper
       # @return [String] The formatted query string.
       def build_hybrid_query(issue)
         analyzer = RedmineAiHelper::Vector::IssueContentAnalyzer.new
-        analysis = analyzer.analyze(issue)
+        analysis = analyzer.analyze(issue, viewer: User.current)
 
         <<~QUERY
           Summary: #{analysis[:summary]}

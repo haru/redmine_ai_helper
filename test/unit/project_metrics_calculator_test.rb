@@ -2,10 +2,37 @@ require File.expand_path("../../test_helper", __FILE__)
 require "redmine_ai_helper/project_metrics_calculator"
 
 class RedmineAiHelper::ProjectMetricsCalculatorTest < ActiveSupport::TestCase
-  fixtures :projects, :projects_trackers, :trackers, :users, :repositories, :changesets, :changes, :issues, :issue_statuses, :enumerations, :issue_categories, :trackers
+  fixtures :projects, :projects_trackers, :trackers, :users, :repositories, :changesets, :changes, :issues, :issue_statuses, :enumerations, :issue_categories, :trackers, :roles, :members, :member_roles, :enabled_modules, :journals
 
   def setup
     @calculator = RedmineAiHelper::ProjectMetricsCalculator.new
+  end
+
+  def test_spent_time_workload_keys_are_exactly_the_time_entry_dependent_keys
+    issues = Issue.where(project_id: 1)
+    keys = @calculator.calculate_workload_metrics(issues).keys
+
+    assert_equal %i[total_estimated_hours issues_with_estimates].sort,
+                 (keys - RedmineAiHelper::ProjectMetricsCalculator::SPENT_TIME_WORKLOAD_KEYS).sort
+    assert_empty RedmineAiHelper::ProjectMetricsCalculator::SPENT_TIME_WORKLOAD_KEYS - keys
+    assert_equal %i[total_spent_hours estimation_accuracy issues_with_time_entries estimated_vs_actual_details average_estimation_variance].sort,
+                 RedmineAiHelper::ProjectMetricsCalculator::SPENT_TIME_WORKLOAD_KEYS.sort
+  end
+
+  def test_update_frequency_counts_only_journals_visible_to_the_user
+    issue = Issue.find(1)
+    issue.journals.destroy_all
+    Journal.create!(journalized: issue, user_id: 2, notes: "public", created_on: Time.current)
+    Journal.create!(journalized: issue, user_id: 2, notes: "foreign private", private_notes: true, created_on: Time.current)
+    member, = create_project_member([], project: issue.project)
+    Journal.create!(journalized: issue, user_id: member.id, notes: "own private", private_notes: true, created_on: Time.current)
+
+    User.current = User.find(member.id)
+    metrics = @calculator.calculate_update_frequency_metrics(Issue.where(id: issue.id))
+
+    assert_equal 2, metrics[:total_updates], "public + own private; the foreign private note is not counted"
+  ensure
+    User.current = nil
   end
 
   def test_calculate_repository_metrics_is_public

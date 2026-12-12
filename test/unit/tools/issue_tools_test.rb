@@ -47,6 +47,32 @@ class IssueToolsTest < ActiveSupport::TestCase
       end
     end
 
+    context "read_issues private notes" do
+      setup do
+        @previous_user = User.current
+        EnabledModule.find_or_create_by!(project_id: 1, name: "ai_helper")
+        @issue = Issue.find(1)
+        @member, = create_project_member([], project: @issue.project)
+        create_issue_note(@issue, "VPRIV-TOOL foreign", user: User.find(2), private_notes: true)
+        create_issue_note(@issue, "VPRIV-TOOL own", user: @member, private_notes: true)
+        User.current = User.find(@member.id)
+      end
+
+      teardown { User.current = @previous_user }
+
+      should "exclude another user's private note and keep the viewer's own" do
+        json = @provider.read_issues(issue_ids: [ 1 ]).to_json
+
+        assert_includes json, "VPRIV-TOOL own"
+        assert_not_includes json, "VPRIV-TOOL foreign"
+      end
+
+      should "say in the description that spent hours are omitted without permission" do
+        description = RedmineAiHelper::Tools::IssueTools.tool_classes.find { |c| c.new.name.to_s.end_with?("read_issues") }.new.description
+        assert_match(/spent_hours.*omitted.*spent time/m, description)
+      end
+    end
+
     context "read_issues project scope" do
       setup do
         @plain_project = Project.find(3) # ai_helper module not enabled, public

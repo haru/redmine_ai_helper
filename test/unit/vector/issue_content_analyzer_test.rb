@@ -2,7 +2,11 @@ require File.expand_path("../../../test_helper", __FILE__)
 
 class RedmineAiHelper::Vector::IssueContentAnalyzerTest < ActiveSupport::TestCase
   include RedmineAiHelper::TestSupport::ConnectionErrors
-  fixtures :projects, :issues, :issue_statuses, :trackers, :enumerations, :users, :journals
+  fixtures :projects, :issues, :issue_statuses, :trackers, :enumerations, :users, :journals, :members, :member_roles, :roles, :enabled_modules
+
+  def prompt_for(viewer)
+    @analyzer.send(:build_prompt, @issue.reload, "Output JSON.", viewer: viewer)
+  end
 
   context "IssueContentAnalyzer" do
     setup do
@@ -29,7 +33,7 @@ class RedmineAiHelper::Vector::IssueContentAnalyzerTest < ActiveSupport::TestCas
         analyzer.stubs(:ai_helper_logger).returns(@mock_logger)
         analyzer.stubs(:call_llm).returns(valid_response)
 
-        result = analyzer.analyze(@issue)
+        result = analyzer.analyze(@issue, viewer: nil)
 
         assert_predicate result[:summary], :present?
         assert_kind_of Array, result[:keywords]
@@ -48,7 +52,7 @@ class RedmineAiHelper::Vector::IssueContentAnalyzerTest < ActiveSupport::TestCas
         analyzer.stubs(:ai_helper_logger).returns(@mock_logger)
         analyzer.stubs(:call_llm).returns(valid_json)
 
-        result = analyzer.analyze(@issue)
+        result = analyzer.analyze(@issue, viewer: nil)
 
         assert_equal "A test summary for the issue.", result[:summary]
         assert_equal [ "keyword1", "keyword2", "keyword3" ], result[:keywords]
@@ -73,7 +77,7 @@ class RedmineAiHelper::Vector::IssueContentAnalyzerTest < ActiveSupport::TestCas
         analyzer.stubs(:ai_helper_logger).returns(@mock_logger)
         analyzer.stubs(:call_llm).returns(json_in_code_block)
 
-        result = analyzer.analyze(@issue)
+        result = analyzer.analyze(@issue, viewer: nil)
 
         assert_equal "This is a summary extracted from markdown.", result[:summary]
         assert_equal [ "markdown", "code block", "json" ], result[:keywords]
@@ -85,7 +89,7 @@ class RedmineAiHelper::Vector::IssueContentAnalyzerTest < ActiveSupport::TestCas
           analyzer.stubs(:ai_helper_logger).returns(@mock_logger)
           analyzer.stubs(:call_llm).raises(error)
 
-          result = analyzer.analyze(@issue)
+          result = analyzer.analyze(@issue, viewer: nil)
 
           assert_equal "", result[:summary], "for #{error.class}"
           assert_equal [], result[:keywords], "for #{error.class}"
@@ -97,7 +101,7 @@ class RedmineAiHelper::Vector::IssueContentAnalyzerTest < ActiveSupport::TestCas
         analyzer.stubs(:ai_helper_logger).returns(@mock_logger)
         analyzer.stubs(:call_llm).raises(Faraday::ConnectionFailed.new("raw"))
 
-        assert_raises(Faraday::ConnectionFailed) { analyzer.analyze(@issue) }
+        assert_raises(Faraday::ConnectionFailed) { analyzer.analyze(@issue, viewer: nil) }
       end
 
       should "raise errors from the LLM call that are not API or network errors" do
@@ -105,7 +109,7 @@ class RedmineAiHelper::Vector::IssueContentAnalyzerTest < ActiveSupport::TestCas
         analyzer.stubs(:ai_helper_logger).returns(@mock_logger)
         analyzer.stubs(:call_llm).raises(RubyLLM::ConfigurationError.new("missing API key"))
 
-        assert_raises(RubyLLM::ConfigurationError) { analyzer.analyze(@issue) }
+        assert_raises(RubyLLM::ConfigurationError) { analyzer.analyze(@issue, viewer: nil) }
       end
 
       should "raise errors from reading the attachments instead of returning an empty result" do
@@ -114,7 +118,7 @@ class RedmineAiHelper::Vector::IssueContentAnalyzerTest < ActiveSupport::TestCas
         analyzer.stubs(:supported_attachment_paths).raises(EncodingError.new("attachment #9 is not valid UTF-8"))
         analyzer.expects(:call_llm).never
 
-        assert_raises(EncodingError) { analyzer.analyze(@issue) }
+        assert_raises(EncodingError) { analyzer.analyze(@issue, viewer: nil) }
       end
 
       should "return empty result when response is not valid JSON" do
@@ -125,7 +129,7 @@ class RedmineAiHelper::Vector::IssueContentAnalyzerTest < ActiveSupport::TestCas
         analyzer.stubs(:call_llm).returns(invalid_response)
         RedmineAiHelper::Util::StructuredOutputHelper.stubs(:parse).raises(StandardError.new("Failed to parse JSON"))
 
-        result = analyzer.analyze(@issue)
+        result = analyzer.analyze(@issue, viewer: nil)
 
         assert_equal "", result[:summary]
         assert_equal [], result[:keywords]
@@ -140,7 +144,7 @@ class RedmineAiHelper::Vector::IssueContentAnalyzerTest < ActiveSupport::TestCas
         analyzer.stubs(:ai_helper_logger).returns(@mock_logger)
         analyzer.stubs(:call_llm).returns(incomplete_json)
 
-        result = analyzer.analyze(@issue)
+        result = analyzer.analyze(@issue, viewer: nil)
 
         # Should still return a valid structure with empty/default values
         assert_equal "", result[:summary]
@@ -157,7 +161,7 @@ class RedmineAiHelper::Vector::IssueContentAnalyzerTest < ActiveSupport::TestCas
         analyzer.stubs(:ai_helper_logger).returns(@mock_logger)
         analyzer.stubs(:call_llm).returns(response_data.to_json)
 
-        result = analyzer.analyze(@issue)
+        result = analyzer.analyze(@issue, viewer: nil)
 
         assert_equal "A summary without keywords.", result[:summary]
         assert_equal [], result[:keywords]
@@ -173,7 +177,7 @@ class RedmineAiHelper::Vector::IssueContentAnalyzerTest < ActiveSupport::TestCas
         analyzer.stubs(:ai_helper_logger).returns(@mock_logger)
         analyzer.stubs(:call_llm).returns(response_data.to_json)
 
-        result = analyzer.analyze(@issue)
+        result = analyzer.analyze(@issue, viewer: nil)
 
         # null summary is a schema type violation; regeneration fails, so the
         # existing StandardError rescue returns empty_result (research R7).
@@ -193,7 +197,7 @@ class RedmineAiHelper::Vector::IssueContentAnalyzerTest < ActiveSupport::TestCas
         analyzer.stubs(:ai_helper_logger).returns(@mock_logger)
         analyzer.stubs(:call_llm).returns(deviant_response)
 
-        result = analyzer.analyze(@issue)
+        result = analyzer.analyze(@issue, viewer: nil)
 
         assert_equal "Conformed summary.", result[:summary]
         assert_equal [ "kw1", "kw2" ], result[:keywords]
@@ -205,7 +209,7 @@ class RedmineAiHelper::Vector::IssueContentAnalyzerTest < ActiveSupport::TestCas
         analyzer = RedmineAiHelper::Vector::IssueContentAnalyzer.new(llm_provider: @mock_llm_provider)
         analyzer.stubs(:ai_helper_logger).returns(@mock_logger)
 
-        prompt = analyzer.send(:build_prompt, @issue, "Output JSON with summary and keywords fields.")
+        prompt = analyzer.send(:build_prompt, @issue, "Output JSON with summary and keywords fields.", viewer: nil)
 
         assert_kind_of String, prompt, "Prompt should be a string"
         assert_includes prompt, @issue.subject, "Prompt should contain issue subject"
@@ -218,7 +222,7 @@ class RedmineAiHelper::Vector::IssueContentAnalyzerTest < ActiveSupport::TestCas
         analyzer = RedmineAiHelper::Vector::IssueContentAnalyzer.new(llm_provider: @mock_llm_provider)
         analyzer.stubs(:ai_helper_logger).returns(@mock_logger)
 
-        prompt = analyzer.send(:build_prompt, @issue, "Output JSON with summary and keywords fields.")
+        prompt = analyzer.send(:build_prompt, @issue, "Output JSON with summary and keywords fields.", viewer: nil)
 
         assert_includes prompt, @issue.description, "Prompt should contain issue description"
       end
@@ -234,7 +238,7 @@ class RedmineAiHelper::Vector::IssueContentAnalyzerTest < ActiveSupport::TestCas
         analyzer = RedmineAiHelper::Vector::IssueContentAnalyzer.new(llm_provider: @mock_llm_provider)
         analyzer.stubs(:ai_helper_logger).returns(@mock_logger)
 
-        prompt = analyzer.send(:build_prompt, @issue, "Output JSON with summary and keywords fields.")
+        prompt = analyzer.send(:build_prompt, @issue, "Output JSON with summary and keywords fields.", viewer: nil)
 
         assert_includes prompt, "This is a comment on the issue.", "Prompt should contain journal notes"
       end
@@ -246,7 +250,7 @@ class RedmineAiHelper::Vector::IssueContentAnalyzerTest < ActiveSupport::TestCas
         analyzer = RedmineAiHelper::Vector::IssueContentAnalyzer.new(llm_provider: @mock_llm_provider)
         analyzer.stubs(:ai_helper_logger).returns(@mock_logger)
 
-        prompt = analyzer.send(:build_prompt, @issue, "Output JSON with summary and keywords fields.")
+        prompt = analyzer.send(:build_prompt, @issue, "Output JSON with summary and keywords fields.", viewer: nil)
 
         assert_kind_of String, prompt, "Prompt should still be a string"
         assert_includes prompt, @issue.subject, "Prompt should contain issue subject"
@@ -258,7 +262,7 @@ class RedmineAiHelper::Vector::IssueContentAnalyzerTest < ActiveSupport::TestCas
         analyzer = RedmineAiHelper::Vector::IssueContentAnalyzer.new(llm_provider: @mock_llm_provider)
         analyzer.stubs(:ai_helper_logger).returns(@mock_logger)
 
-        prompt = analyzer.send(:build_prompt, @issue, "Output JSON with summary and keywords fields.")
+        prompt = analyzer.send(:build_prompt, @issue, "Output JSON with summary and keywords fields.", viewer: nil)
 
         assert_kind_of String, prompt, "Prompt should still be a string"
       end
@@ -267,7 +271,7 @@ class RedmineAiHelper::Vector::IssueContentAnalyzerTest < ActiveSupport::TestCas
         analyzer = RedmineAiHelper::Vector::IssueContentAnalyzer.new(llm_provider: @mock_llm_provider)
         analyzer.stubs(:ai_helper_logger).returns(@mock_logger)
 
-        prompt = analyzer.send(:build_prompt, @issue, "Output JSON with summary and keywords fields.")
+        prompt = analyzer.send(:build_prompt, @issue, "Output JSON with summary and keywords fields.", viewer: nil)
 
         assert_includes prompt, "Output JSON with summary and keywords fields.", "Prompt should contain format instructions"
       end
@@ -291,7 +295,7 @@ class RedmineAiHelper::Vector::IssueContentAnalyzerTest < ActiveSupport::TestCas
         create_note("VJORD-B middle note", @base_time - 1.day)
         create_note("VJORD-A oldest note", @base_time - 2.days)
 
-        prompt = @analyzer.send(:build_prompt, @issue, "Output JSON with summary and keywords fields.")
+        prompt = @analyzer.send(:build_prompt, @issue, "Output JSON with summary and keywords fields.", viewer: nil)
 
         assert_equal [ "VJORD-A", "VJORD-B", "VJORD-C" ], prompt.scan(/VJORD-[A-Z]/)
       end
@@ -305,7 +309,7 @@ class RedmineAiHelper::Vector::IssueContentAnalyzerTest < ActiveSupport::TestCas
         queries = []
         subscriber = ->(*, payload) { queries << payload[:sql] }
         prompt = ActiveSupport::Notifications.subscribed(subscriber, "sql.active_record") do
-          @analyzer.send(:build_prompt, @issue, "Output JSON with summary and keywords fields.")
+          @analyzer.send(:build_prompt, @issue, "Output JSON with summary and keywords fields.", viewer: nil)
         end
 
         assert_equal [ "VJORD-LOW", "VJORD-HIGH" ], prompt.scan(/VJORD-(?:LOW|HIGH)/)
@@ -322,10 +326,59 @@ class RedmineAiHelper::Vector::IssueContentAnalyzerTest < ActiveSupport::TestCas
         create_note("", @base_time - 1.day)
         create_note("VJORD-A first real note", @base_time - 2.days)
 
-        prompt = @analyzer.send(:build_prompt, @issue, "Output JSON with summary and keywords fields.")
+        prompt = @analyzer.send(:build_prompt, @issue, "Output JSON with summary and keywords fields.", viewer: nil)
 
         assert_includes prompt, '"VJORD-A first real note","VJORD-B last real note"'
         assert_not_includes prompt, '""', "a journal without notes must not reach the prompt"
+      end
+    end
+
+    context "viewer" do
+      setup do
+        @analyzer = RedmineAiHelper::Vector::IssueContentAnalyzer.new(llm_provider: @mock_llm_provider)
+        @analyzer.stubs(:ai_helper_logger).returns(@mock_logger)
+        @base_time = Time.utc(2026, 1, 1, 12, 0, 0)
+        @other = User.find(2)
+        @viewer, @role = create_project_member([], project: @issue.project)
+        @issue.journals.destroy_all
+        create_issue_note(@issue, "VVIEW-FOREIGN private", user: @other, private_notes: true)
+        create_issue_note(@issue, "VVIEW-OWN private", user: @viewer, private_notes: true)
+        create_issue_note(@issue, "VVIEW-PUBLIC note", user: @other)
+      end
+
+      should "drop every private note when the viewer is nil" do
+        prompt = prompt_for(nil)
+        assert_includes prompt, "VVIEW-PUBLIC"
+        assert_not_includes prompt, "VVIEW-FOREIGN"
+        assert_not_includes prompt, "VVIEW-OWN"
+      end
+
+      should "keep the viewer's own private note and drop others' for a User" do
+        prompt = prompt_for(User.find(@viewer.id))
+        assert_includes prompt, "VVIEW-OWN"
+        assert_includes prompt, "VVIEW-PUBLIC"
+        assert_not_includes prompt, "VVIEW-FOREIGN"
+      end
+
+      should "keep others' private notes for a User with view_private_notes" do
+        @role.add_permission!(:view_private_notes)
+        assert_includes prompt_for(User.find(@viewer.id)), "VVIEW-FOREIGN"
+      end
+
+      should "order a User's notes oldest first" do
+        @issue.journals.destroy_all
+        create_journal_note(@issue, "VVORD-B later", @base_time)
+        create_journal_note(@issue, "VVORD-A earlier", @base_time - 1.day)
+        assert_equal [ "VVORD-A", "VVORD-B" ], prompt_for(@other).scan(/VVORD-[A-Z]/)
+      end
+
+      should "raise ArgumentError for a viewer of another type before any LLM call" do
+        @analyzer.expects(:call_llm).never
+        assert_raises(ArgumentError) { @analyzer.analyze(@issue, viewer: "admin") }
+      end
+
+      should "raise ArgumentError when the viewer keyword is omitted" do
+        assert_raises(ArgumentError) { @analyzer.analyze(@issue) }
       end
     end
 
@@ -375,7 +428,7 @@ class RedmineAiHelper::Vector::IssueContentAnalyzerTest < ActiveSupport::TestCas
         analyzer.stubs(:ai_helper_logger).returns(@mock_logger)
         analyzer.stubs(:call_llm).returns(valid_response)
 
-        result = analyzer.analyze(@issue)
+        result = analyzer.analyze(@issue, viewer: nil)
 
         assert_equal "Summary of long content.", result[:summary]
         assert_equal [ "long", "content" ], result[:keywords]
@@ -395,7 +448,7 @@ class RedmineAiHelper::Vector::IssueContentAnalyzerTest < ActiveSupport::TestCas
         analyzer.stubs(:ai_helper_logger).returns(@mock_logger)
         analyzer.stubs(:call_llm).returns(valid_response)
 
-        result = analyzer.analyze(@issue)
+        result = analyzer.analyze(@issue, viewer: nil)
 
         assert_equal "Summary with special characters.", result[:summary]
       end
@@ -411,7 +464,7 @@ class RedmineAiHelper::Vector::IssueContentAnalyzerTest < ActiveSupport::TestCas
         analyzer.stubs(:ai_helper_logger).returns(@mock_logger)
         analyzer.stubs(:call_llm).returns(response_with_whitespace)
 
-        result = analyzer.analyze(@issue)
+        result = analyzer.analyze(@issue, viewer: nil)
 
         assert_equal "Summary with whitespace.", result[:summary]
         assert_equal [ "test" ], result[:keywords]
@@ -429,7 +482,7 @@ class RedmineAiHelper::Vector::IssueContentAnalyzerTest < ActiveSupport::TestCas
         analyzer.stubs(:call_llm).returns(malformed_json_in_block)
         RedmineAiHelper::Util::StructuredOutputHelper.stubs(:parse).raises(StandardError.new("Failed to parse JSON"))
 
-        result = analyzer.analyze(@issue)
+        result = analyzer.analyze(@issue, viewer: nil)
 
         assert_equal "", result[:summary]
         assert_equal [], result[:keywords]
@@ -459,7 +512,7 @@ class RedmineAiHelper::Vector::IssueContentAnalyzerTest < ActiveSupport::TestCas
         analyzer.stubs(:ai_helper_logger).returns(@mock_logger)
         analyzer.stubs(:call_llm).returns(multiple_json_blocks)
 
-        result = analyzer.analyze(@issue)
+        result = analyzer.analyze(@issue, viewer: nil)
 
         # Should use the first valid JSON block
         assert_equal "First block summary.", result[:summary]
@@ -490,7 +543,7 @@ class RedmineAiHelper::Vector::IssueContentAnalyzerTest < ActiveSupport::TestCas
           schema: nil
         ).returns(valid_response)
 
-        analyzer.analyze(@issue)
+        analyzer.analyze(@issue, viewer: nil)
       end
 
       should "retain with: attachments when regenerating after a schema violation" do
@@ -504,7 +557,7 @@ class RedmineAiHelper::Vector::IssueContentAnalyzerTest < ActiveSupport::TestCas
         analyzer.expects(:call_llm).with(anything, with: [ "/path/to/document.pdf" ], schema: nil).returns(deviant_response)
         analyzer.expects(:call_llm).with(anything, with: [ "/path/to/document.pdf" ]).returns(fixed_response)
 
-        result = analyzer.analyze(@issue)
+        result = analyzer.analyze(@issue, viewer: nil)
 
         assert_equal "Fixed.", result[:summary]
         assert_equal [ "kw" ], result[:keywords]
@@ -524,7 +577,7 @@ class RedmineAiHelper::Vector::IssueContentAnalyzerTest < ActiveSupport::TestCas
           schema: nil
         ).returns(valid_response)
 
-        analyzer.analyze(@issue)
+        analyzer.analyze(@issue, viewer: nil)
       end
 
       should "pass nil when attachment_send is disabled" do
@@ -541,7 +594,7 @@ class RedmineAiHelper::Vector::IssueContentAnalyzerTest < ActiveSupport::TestCas
           schema: nil
         ).returns(valid_response)
 
-        analyzer.analyze(@issue)
+        analyzer.analyze(@issue, viewer: nil)
       end
     end
 
@@ -562,7 +615,7 @@ class RedmineAiHelper::Vector::IssueContentAnalyzerTest < ActiveSupport::TestCas
         analyzer.stubs(:ai_helper_logger).returns(@mock_logger)
         analyzer.stubs(:supported_attachment_paths).returns([])
 
-        result = analyzer.analyze(@issue)
+        result = analyzer.analyze(@issue, viewer: nil)
 
         assert_equal "Native summary.", result[:summary]
       end
@@ -575,7 +628,7 @@ class RedmineAiHelper::Vector::IssueContentAnalyzerTest < ActiveSupport::TestCas
         analyzer.stubs(:ai_helper_logger).returns(@mock_logger)
         analyzer.stubs(:supported_attachment_paths).returns([])
 
-        result = analyzer.analyze(@issue)
+        result = analyzer.analyze(@issue, viewer: nil)
 
         assert_equal "Native summary.", result[:summary]
       end
@@ -588,9 +641,9 @@ class RedmineAiHelper::Vector::IssueContentAnalyzerTest < ActiveSupport::TestCas
         analyzer = RedmineAiHelper::Vector::IssueContentAnalyzer.new(llm_provider: @mock_llm_provider)
         analyzer.stubs(:ai_helper_logger).returns(@mock_logger)
         analyzer.stubs(:supported_attachment_paths).returns([])
-        analyzer.expects(:build_prompt).with(@issue, "").returns("prompt")
+        analyzer.expects(:build_prompt).with(@issue, "", viewer: nil).returns("prompt")
 
-        result = analyzer.analyze(@issue)
+        result = analyzer.analyze(@issue, viewer: nil)
 
         assert_equal "Native summary.", result[:summary]
       end
@@ -605,10 +658,10 @@ class RedmineAiHelper::Vector::IssueContentAnalyzerTest < ActiveSupport::TestCas
         instructions = RedmineAiHelper::Util::StructuredOutputHelper.get_format_instructions(
           RedmineAiHelper::Vector::IssueContentAnalyzer::JSON_SCHEMA
         )
-        analyzer.expects(:build_prompt).with(@issue, instructions).returns("prompt")
+        analyzer.expects(:build_prompt).with(@issue, instructions, viewer: nil).returns("prompt")
         @mock_response.stubs(:content).returns({ "summary" => "Fallback summary.", "keywords" => [ "fb" ] }.to_json)
 
-        result = analyzer.analyze(@issue)
+        result = analyzer.analyze(@issue, viewer: nil)
 
         assert_equal "Fallback summary.", result[:summary]
       end
@@ -623,7 +676,7 @@ class RedmineAiHelper::Vector::IssueContentAnalyzerTest < ActiveSupport::TestCas
         analyzer.stubs(:ai_helper_logger).returns(@mock_logger)
         analyzer.stubs(:supported_attachment_paths).returns([ "/path/to/img.png" ])
 
-        result = analyzer.analyze(@issue)
+        result = analyzer.analyze(@issue, viewer: nil)
 
         assert_equal "Native summary.", result[:summary]
       end

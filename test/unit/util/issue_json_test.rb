@@ -2,7 +2,17 @@ require File.expand_path("../../../test_helper", __FILE__)
 require "redmine_ai_helper/util/issue_json"
 
 class RedmineAiHelper::Util::IssueJsonTest < ActiveSupport::TestCase
-  fixtures :projects, :issues, :issue_statuses, :trackers, :enumerations, :users, :issue_categories, :versions, :custom_fields, :attachments, :changesets, :journals, :journal_details, :changes, :issue_relations, :members, :member_roles, :roles, :groups_users
+  fixtures :projects, :issues, :issue_statuses, :trackers, :enumerations, :users, :issue_categories, :versions, :custom_fields, :attachments, :changesets, :journals, :journal_details, :changes, :issue_relations, :members, :member_roles, :roles, :groups_users, :enabled_modules, :repositories, :time_entries
+
+  def data_as(user, issue = @issue)
+    # Reload so that role permissions changed after the user was first used are not cached
+    User.current = User.find(user.id)
+    @test_class.generate_issue_data(issue.reload)
+  end
+
+  def journal_ids(data)
+    data[:journals].map { |j| j[:id] }
+  end
 
   context "generate_issue_data" do
     setup do
@@ -296,6 +306,149 @@ class RedmineAiHelper::Util::IssueJsonTest < ActiveSupport::TestCase
       assert_not plain_class.method_defined?(:generate_issue_data_with_roles),
         "generate_issue_data_with_roles must not be reachable without explicitly including WithRoles"
       assert enrichable_class.method_defined?(:generate_issue_data_with_roles)
+    end
+  end
+
+  context "generate_issue_data visibility" do
+    setup do
+      @project = Project.find(1)
+      @issue = Issue.find(1)
+      @issue.update_columns(is_private: false)
+      @viewer, @role = create_project_member([], project: @project)
+      @author = User.find(2)
+      @test_class = TestClass.new
+      @foreign_private = create_issue_note(@issue, "foreign secret", user: @author, private_notes: true)
+      @own_private = create_issue_note(@issue, "own secret", user: @viewer, private_notes: true)
+      @public_note = create_issue_note(@issue, "public note", user: @author)
+    end
+
+    teardown { User.current = nil }
+
+    should "exclude another user's private note and keep the viewer's own" do
+      ids = journal_ids(data_as(@viewer))
+      assert_not_includes ids, @foreign_private.id
+      assert_includes ids, @own_private.id
+      assert_includes ids, @public_note.id
+    end
+
+    should "include private notes with view_private_notes" do
+      @role.add_permission!(:view_private_notes)
+      assert_includes journal_ids(data_as(@viewer)), @foreign_private.id
+    end
+
+    should "list the same journals as Redmine in the same order" do
+      user = @viewer
+      expected = @issue.reload.visible_journals_with_index(user).select { |j| j.visible?(user) }.map(&:id)
+      assert_equal expected, journal_ids(data_as(user))
+    end
+
+    should "attach roles only to the filtered journals" do
+      User.current = @viewer
+      data = @test_class.generate_issue_data_with_roles(@issue.reload)
+      assert_equal(journal_ids(data_as(@viewer)), data[:journals].map { |j| j[:id] })
+    end
+
+    context "custom fields" do
+      setup do
+        @field = create_role_restricted_issue_custom_field([ Role.find(1) ])
+        @issue.reload
+        @issue.custom_field_values = { @field.id.to_s => "hidden value" }
+        @issue.save!
+        journal = Journal.create!(journalized: @issue, user: @author, notes: "", created_on: Time.current)
+        @detail = JournalDetail.create!(journal: journal, property: "cf", prop_key: @field.id.to_s, old_value: "a", value: "b")
+        @journal_with_only_hidden_detail = journal
+      end
+
+      should "hide the value, the detail and a journal that only has that detail" do
+        data = data_as(@viewer)
+        assert_not_includes data[:custom_fields].map { |f| f[:id] }, @field.id
+        assert_not_includes journal_ids(data), @journal_with_only_hidden_detail.id
+        assert_not_includes data[:journals].flat_map { |j| j[:details].map { |d| d[:id] } }, @detail.id
+      end
+
+      should "hide the detail but keep the journal when the journal also has a note" do
+        journal = create_issue_note(@issue, "visible note", user: @author)
+        hidden = JournalDetail.create!(journal: journal, property: "cf", prop_key: @field.id.to_s, old_value: "a", value: "b")
+        data = data_as(@viewer)
+        entry = data[:journals].find { |j| j[:id] == journal.id }
+        assert entry, "the journal with a note must stay"
+        assert_not_includes entry[:details].map { |d| d[:id] }, hidden.id
+        assert_equal(journal.reload.visible_details(@viewer).map(&:id), entry[:details].map { |d| d[:id] })
+      end
+
+      should "match Redmine's visible custom field values" do
+        expected = @issue.reload.visible_custom_field_values(@viewer).map { |v| v.custom_field.id }
+        assert_equal(expected, data_as(@viewer)[:custom_fields].map { |f| f[:id] })
+      end
+
+      should "show the value and the detail to a role that can see the field" do
+        field_role = Role.find(1)
+        viewer, = create_project_member([], project: @project, user: User.generate!)
+        Member.find_by(user_id: viewer.id, project_id: @project.id).member_roles.create!(role: field_role)
+        data = data_as(viewer)
+        assert_includes data[:custom_fields].map { |f| f[:id] }, @field.id
+        assert_includes journal_ids(data), @journal_with_only_hidden_detail.id
+      end
+    end
+
+    should "hide a relation detail whose other issue is not visible" do
+      other = Issue.find(4)
+      other.update_columns(is_private: true, author_id: @author.id)
+      journal = Journal.create!(journalized: @issue, user: @author, notes: "", created_on: Time.current)
+      detail = JournalDetail.create!(journal: journal, property: "relation", prop_key: "relates", value: other.id.to_s)
+      data = data_as(@viewer)
+      assert_not_includes data[:journals].flat_map { |j| j[:details].map { |d| d[:id] } }, detail.id
+    end
+
+    context "spent time" do
+      setup { create_issue_time_entry(@issue) }
+
+      should "omit spent_hours without view_time_entries" do
+        data = data_as(@viewer)
+        assert_not data.key?(:spent_hours)
+      end
+
+      should "omit total_spent_hours without view_time_entries" do
+        data = data_as(@viewer)
+        assert_not data.key?(:total_spent_hours)
+      end
+
+      should "keep the order of the other keys" do
+        keys = data_as(@viewer).keys
+        assert_equal %i[total_estimated_hours created_on], keys.values_at(keys.index(:total_estimated_hours), keys.index(:total_estimated_hours) + 1)
+      end
+
+      should "include both with view_time_entries" do
+        @role.add_permission!(:view_time_entries)
+        data = data_as(@viewer)
+        assert_equal @issue.reload.spent_hours, data[:spent_hours]
+        assert_equal @issue.total_spent_hours, data[:total_spent_hours]
+      end
+    end
+
+    context "revisions" do
+      setup do
+        repository = Project.find(1).repository || Repository::Subversion.create!(project: @project, url: "file:///tmp/none")
+        @changeset = Changeset.create!(repository: repository, revision: "9001", committer: "x", committed_on: Time.current, comments: "c")
+        @changeset.issues << @issue
+      end
+
+      should "omit revisions without view_changesets" do
+        assert_not_includes data_as(@viewer)[:revisions].map { |r| r[:revision] }, "9001"
+      end
+
+      should "include revisions with view_changesets" do
+        @role.add_permission!(:view_changesets)
+        assert_includes data_as(@viewer)[:revisions].map { |r| r[:revision] }, "9001"
+      end
+
+      should "omit revisions whose repository belongs to a project without view_changesets" do
+        other_project = Project.find(3)
+        @role.add_permission!(:view_changesets)
+        other_project.update_columns(is_public: false)
+        @changeset.repository.update_columns(project_id: other_project.id)
+        assert_not_includes data_as(@viewer)[:revisions].map { |r| r[:revision] }, "9001"
+      end
     end
   end
 

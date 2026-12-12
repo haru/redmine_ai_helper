@@ -34,7 +34,7 @@ module RedmineAiHelper
         version_list
       end
 
-      define_function :version_info, description: "Read a version from the database and return it as a JSON object. It returns the version ID, project ID, name, description, status, due_date, sharing, wiki_page_title, created_on, estimated_hours, spent_hours, and issues." do
+      define_function :version_info, description: "Read a version from the database and return it as a JSON object. It returns the version ID, project ID, name, description, status, due_date, sharing, wiki_page_title, created_on, estimated_hours, spent_hours, and issues. spent_hours is omitted when the current user may not view spent time in the version's project." do
         property :version_ids, type: "array", description: "The version IDs of the versions to return.", required: true do
           item type: "integer", description: "The version ID of the version to return."
         end
@@ -75,6 +75,7 @@ module RedmineAiHelper
               }
             end
           }
+          version_hash.delete(:spent_hours) unless User.current.allowed_to?(:view_time_entries, version.project)
           versions << version_hash
         end
         versions

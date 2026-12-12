@@ -137,3 +137,4 @@ Briefly describe alternatives that were rejected and why.
 | [082](./082-activity-event-url-relative-path.md) | Return activity event_url as a path on the Redmine host | Accepted |
 | [083](./083-send-profile-max-tokens-only-when-positive.md) | Send the model profile's max_tokens only when it is a positive integer | Accepted |
 | [084](./084-let-openai-compatible-profiles-choose-api-protocol.md) | Let OpenAI-compatible profiles choose the API protocol | Accepted |
+| [085](./085-ai-helper-data-follows-redmine-field-visibility.md) | AI Helper data follows Redmine's field-level visibility for the viewer | Accepted |

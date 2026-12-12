@@ -8,18 +8,25 @@ module RedmineAiHelper
     # including related data like project, tracker, status, priority, assignees, attachments, etc.
     module IssueJson
       include RedmineAiHelper::Util::AttachmentFileHelper
-      # Generates a JSON representation of an issue.
+      # Generates a JSON representation of an issue, limited to what
+      # +User.current+ may see in Redmine: other users' private notes, hidden
+      # custom fields (values and journal details), spent time and revisions
+      # follow Redmine's own visibility rules. +spent_hours+ and
+      # +total_spent_hours+ are omitted (not zeroed) without +view_time_entries+.
       # @param issue [Issue] The issue to be represented in JSON.
       # @return [Hash] A hash representing the issue in JSON format.
       def generate_issue_data(issue)
-        build_issue_scalar_fields(issue).merge(
+        user = User.current
+        data = build_issue_scalar_fields(issue)
+        data = data.except(:spent_hours, :total_spent_hours) unless user.allowed_to?(:view_time_entries, issue.project)
+        data.merge(
           attachments: issue.attachments.map { |a| format_issue_attachment(a) },
           children: issue.children.filter { |c| c.visible? }.map { |c| format_issue_child(c) },
           parent: format_issue_parent(issue),
           relations: issue.relations.filter { |r| r.visible? }.map { |r| format_issue_relation(issue, r) },
-          journals: issue.journals.reorder(:created_on, :id).filter { |j| j.visible? }.map { |j| format_issue_journal(j) },
-          revisions: issue.changesets.map { |c| { repository_id: c.repository_id, revision: c.revision, committed_on: c.committed_on } },
-          custom_fields: format_issue_custom_fields(issue)
+          journals: issue.visible_journals_with_index(user).select { |j| j.visible?(user) }.map { |j| format_issue_journal(j, user) },
+          revisions: issue.changesets.visible(user).map { |c| { repository_id: c.repository_id, revision: c.revision, committed_on: c.committed_on } },
+          custom_fields: format_issue_custom_fields(issue, user)
         )
       end
 
@@ -167,13 +174,13 @@ module RedmineAiHelper
         }
       end
 
-      def format_issue_custom_fields(issue)
-        issue.custom_field_values.map do |cfv|
+      def format_issue_custom_fields(issue, user)
+        issue.visible_custom_field_values(user).map do |cfv|
           { id: cfv.custom_field.id, name: cfv.custom_field.name, value: cfv.value }
         end
       end
 
-      def format_issue_journal(journal)
+      def format_issue_journal(journal, user)
         {
           id: journal.id,
           user: journal.user ? { id: journal.user.id, name: journal.user.name } : nil,
@@ -181,7 +188,7 @@ module RedmineAiHelper
           created_on: journal.created_on,
           updated_on: journal.updated_on,
           private_notes: journal.private_notes,
-          details: journal.details.map { |d| { id: d.id, property: d.property, prop_key: d.prop_key, value: d.value, old_value: d.old_value } }
+          details: journal.visible_details(user).map { |d| { id: d.id, property: d.property, prop_key: d.prop_key, value: d.value, old_value: d.old_value } }
         }
       end
     end

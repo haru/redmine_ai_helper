@@ -98,7 +98,7 @@ module RedmineAiHelper
       # @return [String] The structured content for vector embedding.
       def build_hybrid_content(issue)
         analyzer = IssueContentAnalyzer.new(llm_provider: @llm_provider)
-        analysis = analyzer.analyze(issue)
+        analysis = analyzer.analyze(issue, viewer: nil)
         build_structured_content(issue, analysis)
       end
 

@@ -2,7 +2,7 @@ require File.expand_path("../../../test_helper", __FILE__)
 require "redmine_ai_helper/agents/project_agent"
 
 class ProjectAgentTest < ActiveSupport::TestCase
-  fixtures :projects, :issues, :issue_statuses, :trackers, :enumerations, :users, :issue_categories, :versions, :custom_fields, :enabled_modules
+  fixtures :projects, :issues, :issue_statuses, :trackers, :enumerations, :users, :issue_categories, :versions, :custom_fields, :enabled_modules, :roles, :members, :member_roles
 
   def backstory_in(locale)
     I18n.with_locale(locale) { @agent.backstory }
@@ -22,6 +22,38 @@ class ProjectAgentTest < ActiveSupport::TestCase
 
       RedmineAiHelper::Tools::ProjectTools.tool_classes.each do |tc|
         assert_includes tool_classes, tc
+      end
+    end
+
+    context "append_repository_metrics visibility" do
+      setup do
+        @previous_user = User.current
+        @project = Project.find(1)
+        @calculator = mock("calculator")
+        @calculator.stubs(:calculate_repository_metrics).returns({ repository_available: true })
+        RedmineAiHelper::ProjectMetricsCalculator.stubs(:new).returns(@calculator)
+      end
+
+      teardown { User.current = @previous_user }
+
+      should "add no repository entries without view_changesets" do
+        member, = create_project_member([], project: @project)
+        User.current = User.find(member.id)
+        metrics_list = []
+
+        @agent.send(:append_repository_metrics, @project, metrics_list)
+
+        assert_empty metrics_list
+      end
+
+      should "add the 1 week and 1 month entries with view_changesets" do
+        member, = create_project_member([ :view_changesets ], project: @project)
+        User.current = User.find(member.id)
+        metrics_list = []
+
+        @agent.send(:append_repository_metrics, @project, metrics_list)
+
+        assert_equal([ "Repository Activity (Last 1 Week)", "Repository Activity (Last 1 Month)" ], metrics_list.map { |m| m[:period_name] })
       end
     end
 

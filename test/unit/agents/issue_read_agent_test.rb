@@ -318,6 +318,39 @@ class RedmineAiHelper::Agents::IssueReadAgentTest < ActiveSupport::TestCase
       end
     end
 
+    context "private notes in prompts for a member without view_private_notes" do
+      setup do
+        @member, = create_project_member([ :add_issue_notes ], project: @project)
+        create_issue_note(@issue, "VPRIV-AGENT foreign", user: User.find(2), private_notes: true)
+        create_issue_note(@issue, "VPRIV-AGENT own", user: @member, private_notes: true)
+        User.current = User.find(@member.id)
+        @issue.reload
+        @captured = nil
+      end
+
+      should "leave the foreign private note out of the reply prompt" do
+        @agent.stubs(:think_chat).with { |messages, *_rest, **_kw| @captured = messages.first[:content]; true }.returns("reply")
+
+        @agent.generate_issue_reply(issue: @issue, instructions: "reply")
+
+        assert_includes @captured, "VPRIV-AGENT own"
+        assert_not_includes @captured, "VPRIV-AGENT foreign"
+      end
+
+      should "leave the foreign private note out of the summary prompt data" do
+        data = @agent.send(:build_summary_issue_data, @issue, nil)
+
+        assert_includes data.to_json, "VPRIV-AGENT own"
+        assert_not_includes data.to_json, "VPRIV-AGENT foreign"
+      end
+
+      should "leave the foreign private note out of the note-context prompt data" do
+        context = @agent.send(:build_note_specific_context, @issue)
+
+        assert_not_includes context.to_json, "VPRIV-AGENT foreign"
+      end
+    end
+
     context "generate_issue_reply" do
       should "generate reply for visible issue" do
         @issue.stubs(:visible?).returns(true)

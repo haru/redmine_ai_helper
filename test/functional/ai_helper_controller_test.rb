@@ -1305,7 +1305,7 @@ class AiHelperControllerTest < ActionController::TestCase
         assert_no_match(/<td class="ai-helper-effort-select">/, @response.body)
       end
 
-      should "render an unchecked checkbox for similar issues without spent_hours data" do
+      should "render no checkbox, hours or permission text for a row without the spent_hours key" do
         similar_issues = [ {
           id: 2,
           project: { name: "Test Project" },
@@ -1319,7 +1319,7 @@ class AiHelperControllerTest < ActionController::TestCase
         }, {
           id: 3,
           project: { name: "Test Project" },
-          subject: "Unrecorded similar issue",
+          subject: "Hidden spent time similar issue",
           status: { name: "Open" },
           updated_on: Time.zone.now,
           assigned_to: { name: "Test User" },
@@ -1332,13 +1332,33 @@ class AiHelperControllerTest < ActionController::TestCase
         get :similar_issues, params: { id: @issue.id }
 
         assert_response :success
-        checkbox_2 = @response.body[/<input[^>]*name="ai_helper_effort_2"[^>]*>/]
-        checkbox_3 = @response.body[/<input[^>]*name="ai_helper_effort_3"[^>]*>/]
-        assert_match(/class="ai-helper-effort-checkbox"/, checkbox_2)
-        assert_match(/checked="checked"/, checkbox_2)
-        assert_match(/class="ai-helper-effort-checkbox"/, checkbox_3)
-        assert_no_match(/checked="checked"/, checkbox_3)
-        assert_no_match(/data-spent-hours=/, checkbox_3)
+        assert_match(/<input[^>]*name="ai_helper_effort_2"[^>]*>/, @response.body, "the row with the key keeps its checkbox")
+        assert_no_match(/name="ai_helper_effort_3"/, @response.body)
+        row_3 = @response.body[/<tr>(?:(?!<\/tr>).)*Hidden spent time similar issue.*?<\/tr>/m]
+        assert row_3, "the row without the key must be found"
+        assert_match(%r{<td class="ai-helper-spent-hours">\s*</td>}, row_3)
+      end
+
+      should "offer no estimate when no row has spent_hours" do
+        similar_issues = [ {
+          id: 3,
+          project: { name: "Test Project" },
+          subject: "Hidden spent time similar issue",
+          status: { name: "Open" },
+          updated_on: Time.zone.now,
+          assigned_to: { name: "Test User" },
+          similarity_score: 70.0,
+          issue_url: "/issues/3"
+        } ]
+
+        @llm_mock.stubs(:find_similar_issues).with(issue: @issue, scope: "with_subprojects", project: @issue.project).returns(similar_issues)
+
+        get :similar_issues, params: { id: @issue.id }
+
+        assert_response :success
+        assert_match(/Hidden spent time similar issue/, @response.body)
+        assert_no_match(/ai-helper-effort-checkbox/, @response.body)
+        assert_no_match(/ai-helper-suggested-hours/, @response.body)
       end
 
       should "render an unchecked checkbox for similar issues with zero spent_hours" do

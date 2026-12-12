@@ -276,15 +276,17 @@ module RedmineAiHelper
 
           start_date_obj = start_date ? Date.parse(start_date) : nil
           end_date_obj = end_date ? Date.parse(end_date) : nil
+          user = User.current
+          visible_issues = project.issues.visible(user)
 
           if start_date_obj || end_date_obj
             start_date_obj ||= 30.days.ago.to_date
             end_date_obj ||= Date.current
-            issues_scope = project.issues.where(created_on: start_date_obj.beginning_of_day..end_date_obj.end_of_day)
+            issues_scope = visible_issues.where(created_on: start_date_obj.beginning_of_day..end_date_obj.end_of_day)
           else
             start_date_obj = nil
             end_date_obj = nil
-            issues_scope = project.issues
+            issues_scope = visible_issues
           end
           issues_scope = issues_scope.where(fixed_version_id: version_id) if version_id
 
@@ -298,6 +300,8 @@ module RedmineAiHelper
           else
             metrics_calculator.calculate_repository_metrics(project, start_date: start_date_obj, end_date: end_date_obj)
           end
+          can_view_time = user.allowed_to?(:view_time_entries, project)
+          can_view_changesets = user.allowed_to?(:view_changesets, project)
 
           metrics = {
             project_info: {
@@ -314,15 +318,16 @@ module RedmineAiHelper
             },
             issue_statistics: metrics_calculator.calculate_issue_statistics(issues),
             timing_metrics: metrics_calculator.calculate_timing_metrics(issues),
-            workload_metrics: metrics_calculator.calculate_workload_metrics(issues),
+            workload_metrics: workload_for(metrics_calculator.calculate_workload_metrics(issues), can_view_time),
             quality_metrics: metrics_calculator.calculate_quality_metrics(issues),
             progress_metrics: metrics_calculator.calculate_progress_metrics(issues),
             member_metrics: metrics_calculator.calculate_member_metrics(issues),
             update_frequency_metrics: metrics_calculator.calculate_update_frequency_metrics(issues),
-            estimation_accuracy_metrics: metrics_calculator.calculate_estimation_accuracy_metrics(issues),
-            attachment_metrics: metrics_calculator.calculate_attachment_metrics(issues),
-            repository_metrics: repository_metrics
+            attachment_metrics: metrics_calculator.calculate_attachment_metrics(issues)
           }
+          # Spent time and repository figures are omitted (not zeroed) without the matching permission.
+          metrics[:estimation_accuracy_metrics] = metrics_calculator.calculate_estimation_accuracy_metrics(issues) if can_view_time
+          metrics[:repository_metrics] = repository_metrics if can_view_changesets
 
           ai_helper_logger.info "get_metrics returning: #{metrics.to_json}"
           # ToolResponse.create_success metrics
@@ -434,8 +439,16 @@ module RedmineAiHelper
         end
       end
 
+      # Remove the spent time keys from the workload metrics unless the user may view spent time.
+      # @param workload [Hash] The result of ProjectMetricsCalculator#calculate_workload_metrics.
+      # @param can_view_time [Boolean] Whether the user holds view_time_entries in the project.
+      # @return [Hash] The workload metrics, without the spent time keys when not allowed.
+      def workload_for(workload, can_view_time)
+        can_view_time ? workload : workload.except(*RedmineAiHelper::ProjectMetricsCalculator::SPENT_TIME_WORKLOAD_KEYS)
+      end
+
       def format_project_custom_fields(project)
-        project.custom_field_values.map do |cfv|
+        project.visible_custom_field_values(User.current).map do |cfv|
           { id: cfv.custom_field.id, name: cfv.custom_field.name, value: cfv.value }
         end
       end

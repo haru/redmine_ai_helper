@@ -1,8 +1,8 @@
 ---
 title: Issue AI Features
 type: component
-sources: [S014, S017, S021, S035, S061, S064, S068, S075, S077]
-updated: 2026-12-11
+sources: [S014, S017, S021, S035, S061, S064, S068, S075, S077, S079]
+updated: 2026-12-12
 ---
 
 # Issue AI Features
@@ -111,3 +111,14 @@ Details: [Issue Form Re-render Resilience](./issue-form-rerender-resilience.md)
   [Inline Completion Request Flow](./inline-completion-request-flow.md) ·
   [Issue Summary Instructions & Role Gating](./issue-summary-instructions-role-gating.md) ·
   [Issue Summary Instructions: Prompt Template & Settings](./issue-summary-instructions-prompt-template.md)
+
+## Field-level visibility of the issue data
+
+The issue data built for every feature (`read_issues`, similar issue search, create/update results,
+reply, summary and note prompts) follows Redmine's own visibility for `User.current`: other users'
+private notes, role-restricted custom fields (values and journal details) and revisions the user
+may not see are left out. `spent_hours` and `total_spent_hours` are removed (not zeroed) without
+`view_time_entries`, and the similar issues panel then shows no checkbox or hours for that row
+(S079; [ADR-085](../../docs/adr/085-ai-helper-data-follows-redmine-field-visibility.md)).
+`IssueContentAnalyzer#analyze` takes a required `viewer:` (`nil` for vector data creation drops every
+private note), so vector data built before the fix must be rebuilt (S079).

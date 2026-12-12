@@ -39,6 +39,30 @@ class VersionToolsTest < ActiveSupport::TestCase
     assert_equal @version.name, response.first[:name]
   end
 
+  def test_version_info_omits_spent_hours_without_view_time_entries
+    member, = create_project_member([], project: @project)
+    User.current = User.find(member.id)
+
+    response = @provider.version_info(version_ids: [ @version.id ])
+
+    assert_not response.first.key?(:spent_hours)
+    assert response.first.key?(:estimated_hours)
+  end
+
+  def test_version_info_keeps_spent_hours_with_view_time_entries
+    member, = create_project_member([ :view_time_entries ], project: @project)
+    User.current = User.find(member.id)
+
+    response = @provider.version_info(version_ids: [ @version.id ])
+
+    assert_equal @version.spent_hours, response.first[:spent_hours]
+  end
+
+  def test_version_info_description_mentions_the_omission
+    description = RedmineAiHelper::Tools::VersionTools.tool_classes.find { |c| c.new.name.to_s.end_with?("version_info") }.new.description
+    assert_match(/spent_hours.*omitted.*spent time/m, description)
+  end
+
   def test_version_info_not_found
     assert_raises(RuntimeError, "Version not found") do
       @provider.version_info(version_ids: [ 999 ])

@@ -405,3 +405,40 @@ module IssueContentAnalysisHelper
   end
 end
 ActiveSupport.on_load(:active_support_test_case) { include IssueContentAnalysisHelper }
+
+# Fixtures for the issue data visibility tests: private notes, role-restricted
+# custom fields, time entries and revisions.
+module IssueVisibilityTestHelper
+  # Creates a journal with a note, optionally private.
+  # @param issue [Issue] the issue to add the journal to
+  # @param notes [String] the note text
+  # @param user [User] the journal author
+  # @param private_notes [Boolean] whether the note is private
+  # @return [Journal] the created journal
+  def create_issue_note(issue, notes, user: User.find(1), private_notes: false)
+    Journal.create!(journalized: issue, user: user, notes: notes, private_notes: private_notes, created_on: Time.current)
+  end
+
+  # Creates an issue custom field visible only to the given roles.
+  # @param roles [Array<Role>] the roles that can see the field
+  # @param project [Project] the project the field is enabled for
+  # @param tracker [Tracker] the tracker the field is enabled for
+  # @return [IssueCustomField] the created field
+  def create_role_restricted_issue_custom_field(roles, project: Project.find(1), tracker: Tracker.find(1))
+    field = IssueCustomField.create!(
+      name: "Restricted #{SecureRandom.hex(4)}", field_format: "string", is_for_all: false,
+      visible: false, role_ids: roles.map(&:id), project_ids: [ project.id ], tracker_ids: [ tracker.id ]
+    )
+    field
+  end
+
+  # Creates a time entry on an issue.
+  # @param issue [Issue] the issue the time is spent on
+  # @param hours [Numeric] the spent hours
+  # @return [TimeEntry] the created entry
+  def create_issue_time_entry(issue, hours: 2.5)
+    TimeEntry.create!(project: issue.project, issue: issue, user: User.find(2), hours: hours,
+                      spent_on: Time.zone.today, activity: TimeEntryActivity.first || TimeEntryActivity.create!(name: "Dev"))
+  end
+end
+ActiveSupport.on_load(:active_support_test_case) { include IssueVisibilityTestHelper }

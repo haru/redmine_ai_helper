@@ -1,7 +1,7 @@
 require File.expand_path("../../../test_helper", __FILE__)
 
 class ProjectToolsTest < ActiveSupport::TestCase
-  fixtures :projects, :projects_trackers, :trackers, :users, :repositories, :changesets, :changes, :issues, :issue_statuses, :enumerations, :issue_categories, :trackers
+  fixtures :projects, :projects_trackers, :trackers, :users, :repositories, :changesets, :changes, :issues, :issue_statuses, :enumerations, :issue_categories, :trackers, :roles, :members, :member_roles, :enabled_modules, :custom_fields, :time_entries
 
   def setup
     @provider = RedmineAiHelper::Tools::ProjectTools.new
@@ -754,6 +754,83 @@ class ProjectToolsTest < ActiveSupport::TestCase
 
     assert metrics[:repository_metrics]
     assert metrics[:repository_metrics].key?(:repository_available)
+  end
+
+  # Runs the block as a non-admin member holding only the given permissions.
+  def as_member(permissions)
+    member, role = create_project_member(permissions, project: Project.find(1))
+    User.current = User.find(member.id)
+    yield member, role
+  end
+
+  def test_get_metrics_counts_only_issues_visible_to_the_user
+    private_issue = Issue.create!(project: Project.find(1), tracker_id: 1, status_id: 1, priority_id: 4,
+                                  subject: "VPRIV-METRICS hidden", author_id: 2, is_private: true)
+    as_member([]) do |_member, _role|
+      visible = Project.find(1).issues.visible(User.current)
+      assert_not_includes visible.map(&:id), private_issue.id, "precondition"
+
+      metrics = @provider.get_metrics(project_id: 1)
+
+      assert_equal visible.count, metrics[:issue_statistics][:total_issues]
+      assert_not_includes metrics.to_json, "VPRIV-METRICS"
+    end
+  end
+
+  def test_get_metrics_omits_spent_time_figures_without_view_time_entries
+    as_member([]) do
+      metrics = @provider.get_metrics(project_id: 1)
+
+      RedmineAiHelper::ProjectMetricsCalculator::SPENT_TIME_WORKLOAD_KEYS.each do |key|
+        assert_not metrics[:workload_metrics].key?(key), "#{key} must be omitted"
+      end
+      assert metrics[:workload_metrics].key?(:total_estimated_hours)
+      assert metrics[:workload_metrics].key?(:issues_with_estimates)
+      assert_not metrics.key?(:estimation_accuracy_metrics)
+    end
+  end
+
+  def test_get_metrics_keeps_spent_time_figures_with_view_time_entries
+    as_member([ :view_time_entries ]) do
+      metrics = @provider.get_metrics(project_id: 1)
+
+      RedmineAiHelper::ProjectMetricsCalculator::SPENT_TIME_WORKLOAD_KEYS.each do |key|
+        assert metrics[:workload_metrics].key?(key), "#{key} must be present"
+      end
+      assert metrics.key?(:estimation_accuracy_metrics)
+    end
+  end
+
+  def test_get_metrics_omits_repository_metrics_without_view_changesets
+    as_member([]) do
+      assert_not @provider.get_metrics(project_id: 1).key?(:repository_metrics)
+    end
+  end
+
+  def test_get_metrics_keeps_repository_metrics_with_view_changesets
+    as_member([ :view_changesets ]) do
+      assert @provider.get_metrics(project_id: 1).key?(:repository_metrics)
+    end
+  end
+
+  def test_read_project_hides_a_role_restricted_custom_field
+    field = ProjectCustomField.create!(name: "VPRIV restricted", field_format: "string", visible: false, role_ids: [ 1 ])
+    Project.find(1).update!(custom_field_values: { field.id.to_s => "secret value" })
+    as_member([]) do
+      response = @provider.read_project(project_id: 1)
+      assert_not_includes response[:custom_fields].map { |f| f[:id] }, field.id
+    end
+  end
+
+  def test_read_project_shows_a_role_restricted_custom_field_to_that_role
+    field = ProjectCustomField.create!(name: "VPRIV restricted", field_format: "string", visible: false, role_ids: [ 1 ])
+    Project.find(1).update!(custom_field_values: { field.id.to_s => "secret value" })
+    as_member([]) do |member, _role|
+      Member.find_by(user_id: member.id, project_id: 1).member_roles.create!(role: Role.find(1))
+      User.current = User.find(member.id)
+      response = @provider.read_project(project_id: 1)
+      assert_includes response[:custom_fields].map { |f| f[:id] }, field.id
+    end
   end
 
   def test_get_metrics_invalid_project
