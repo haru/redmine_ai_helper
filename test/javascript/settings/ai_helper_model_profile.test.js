@@ -183,7 +183,7 @@ describe("AiHelperModelProfile.initForm (from _form.html.erb)", () => {
 
     const llmTypeSelect = document.createElement("select");
     llmTypeSelect.id = "ai_helper_model_profile_llm_type";
-    ["openai", "openai_compatible", "azure_openai", "anthropic"].forEach((v) => {
+    ["openai", "openai_compatible", "azure_openai", "anthropic", "gemini"].forEach((v) => {
       const opt = document.createElement("option");
       opt.value = v;
       llmTypeSelect.appendChild(opt);
@@ -193,6 +193,16 @@ describe("AiHelperModelProfile.initForm (from _form.html.erb)", () => {
     const baseUriElement = document.createElement("p");
     baseUriElement.id = "ai-helper-model-base-uri";
     container.appendChild(baseUriElement);
+
+    // The ERB renders the API protocol radios between the base URI and the
+    // HTTP proxy, so the fixture nests them the same way.
+    const apiProtocolElement = document.createElement("p");
+    apiProtocolElement.id = "ai-helper-model-api-protocol";
+    container.appendChild(apiProtocolElement);
+
+    const httpProxyElement = document.createElement("p");
+    httpProxyElement.id = "ai-helper-model-http-proxy";
+    container.appendChild(httpProxyElement);
 
     const accessKeyWrapper = document.createElement("p");
     accessKeyWrapper.id = "ai-helper-mode-access-key";
@@ -209,7 +219,7 @@ describe("AiHelperModelProfile.initForm (from _form.html.erb)", () => {
     promptCachingElement.id = "ai-helper-model-prompt-caching";
     container.appendChild(promptCachingElement);
 
-    return { llmTypeSelect, baseUriElement, requiredSpan, organizationIdElement, promptCachingElement };
+    return { llmTypeSelect, baseUriElement, apiProtocolElement, httpProxyElement, requiredSpan, organizationIdElement, promptCachingElement };
   }
 
   afterEach(() => {
@@ -240,6 +250,33 @@ describe("AiHelperModelProfile.initForm (from _form.html.erb)", () => {
 
     expect(baseUriElement.style.display).toBe("block");
   });
+
+  it("shows the API protocol field for the compatible type on load and hides it on change", async () => {
+    const { llmTypeSelect, apiProtocolElement } = addFormMarkup();
+    llmTypeSelect.value = "openai_compatible";
+    await loadScript("assets/javascripts/settings/ai_helper_model_profile");
+    window.AiHelperModelProfile.initForm();
+
+    expect(apiProtocolElement.style.display).toBe("block");
+
+    llmTypeSelect.value = "openai";
+    llmTypeSelect.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(apiProtocolElement.style.display).toBe("none");
+  });
+
+  it.each(["openai", "azure_openai", "anthropic", "gemini"])(
+    "hides the API protocol field on load for the %s type",
+    async (llmType) => {
+      const { llmTypeSelect, apiProtocolElement } = addFormMarkup();
+      llmTypeSelect.value = llmType;
+      // An absent option would silently yield "", so pin the selection first.
+      expect(llmTypeSelect.value).toBe(llmType);
+      await loadScript("assets/javascripts/settings/ai_helper_model_profile");
+      window.AiHelperModelProfile.initForm();
+
+      expect(apiProtocolElement.style.display).toBe("none");
+    }
+  );
 
   it("hides the required marker on the access key for the compatible type only", async () => {
     const { llmTypeSelect, requiredSpan } = addFormMarkup();
@@ -408,6 +445,122 @@ describe("AiHelperModelProfile.initForm (from _form.html.erb)", () => {
 
       expect(result.textContent).toBe("");
       meta.remove();
+    });
+  });
+
+  describe("max_tokens whitespace trimming", () => {
+    let form;
+    let meta;
+
+    // Mirrors _form.html.erb inside the form of new/edit.html.erb.
+    function addProfileForm({ withMaxTokens = true } = {}) {
+      form = document.createElement("form");
+      document.body.appendChild(form);
+      addFormMarkup();
+      form.appendChild(container);
+
+      const addInput = (parentId, field, value) => {
+        const paragraph = document.createElement("p");
+        paragraph.id = parentId;
+        const input = document.createElement("input");
+        input.id = `ai_helper_model_profile_${field}`;
+        input.name = `ai_helper_model_profile[${field}]`;
+        input.value = value;
+        paragraph.appendChild(input);
+        container.appendChild(paragraph);
+        return input;
+      };
+      const temperature = addInput("ai-helper-model-llm-model", "temperature", " 0.5 ");
+      const maxTokens = withMaxTokens ? addInput("ai-helper-model-max-tokens", "max_tokens", " 1024 ") : null;
+
+      const paragraph = document.createElement("p");
+      paragraph.id = "ai-helper-test-connection";
+      const btn = document.createElement("button");
+      btn.type = "submit";
+      btn.id = "ai-helper-test-connection-btn";
+      paragraph.appendChild(btn);
+      const result = document.createElement("span");
+      result.id = "ai-helper-test-connection-result";
+      paragraph.appendChild(result);
+      container.appendChild(paragraph);
+
+      meta = document.createElement("meta");
+      meta.name = "csrf-token";
+      meta.content = "token";
+      document.head.appendChild(meta);
+      return { btn, maxTokens, temperature };
+    }
+
+    afterEach(() => {
+      form?.remove();
+      meta?.remove();
+    });
+
+    async function init() {
+      await loadScript("assets/javascripts/settings/ai_helper_model_profile");
+      window.AiHelperModelProfile.initForm();
+    }
+
+    const submit = () => form.dispatchEvent(new Event("submit", { cancelable: true }));
+    const click = (btn) => btn.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+
+    function stubFetch() {
+      const fetchMock = vi.fn(() => Promise.resolve({
+        headers: { get: () => "application/json" },
+        json: () => Promise.resolve({ success: true }),
+      }));
+      vi.stubGlobal("fetch", fetchMock);
+      return fetchMock;
+    }
+
+    it("trims max_tokens when the form is submitted and leaves other fields", async () => {
+      const { maxTokens, temperature } = addProfileForm();
+      await init();
+      expect(maxTokens.value).toBe(" 1024 ");
+
+      submit();
+
+      expect(maxTokens.value).toBe("1024");
+      expect(temperature.value).toBe(" 0.5 ");
+    });
+
+    it("sends the trimmed max_tokens to the connection test", async () => {
+      const { btn, maxTokens } = addProfileForm();
+      const fetchMock = stubFetch();
+      await init();
+      expect(maxTokens.value).toBe(" 1024 ");
+
+      click(btn);
+
+      const body = fetchMock.mock.calls[0][1].body;
+      expect(body.get("ai_helper_model_profile[max_tokens]")).toBe("1024");
+      expect(body.get("ai_helper_model_profile[temperature]")).toBe(" 0.5 ");
+    });
+
+    it("sets up the form container that has no surrounding form", async () => {
+      const container = document.createElement("div");
+      container.id = "ai-helper-model-profile-form";
+      document.body.appendChild(container);
+      await loadScript("assets/javascripts/settings/ai_helper_model_profile");
+
+      expect(() => window.AiHelperModelProfile.initForm()).not.toThrow();
+
+      container.remove();
+    });
+
+    it("works when the max_tokens field is absent", async () => {
+      const { btn } = addProfileForm({ withMaxTokens: false });
+      const fetchMock = stubFetch();
+      const errors = vi.fn();
+      window.addEventListener("error", errors);
+      await init();
+
+      submit();
+      click(btn);
+
+      window.removeEventListener("error", errors);
+      expect(errors).not.toHaveBeenCalled();
+      expect(fetchMock).toHaveBeenCalledTimes(1);
     });
   });
 

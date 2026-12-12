@@ -101,7 +101,7 @@ Briefly describe alternatives that were rejected and why.
 | [046](./046-streaming-renders-coalesced-per-animation-frame.md) | Streaming renders are coalesced to at most one per animation frame | Accepted |
 | [047](./047-version-write-tools-reject-disallowed-attributes.md) | Version write tools reject disallowed sharing and non-editable custom fields | Proposed |
 | [048](./048-version-write-tools-return-expected-failures-as-error-results.md) | Version tools return user-caused failures as error results and raise system failures | Proposed |
-| [049](./049-migrate-to-ruby-llm-2-1-and-require-ruby-3-2.md) | Migrate to RubyLLM 2.1 and require Ruby 3.2 or later | Proposed |
+| [049](./049-migrate-to-ruby-llm-2-1-and-require-ruby-3-2.md) | Migrate to RubyLLM 2.1 and require Ruby 3.2 or later | Proposed (partially superseded by ADR-084) |
 | [050](./050-replace-ruby-llm-mcp-with-built-in-mcp-client.md) | Replace ruby_llm-mcp with RubyLLM's built-in MCP client | Proposed |
 | [051](./051-prompt-caching-with-split-system-prompt.md) | Prompt caching with a split system prompt | Proposed |
 | [052](./052-web-search-via-dedicated-agent.md) | Web search through a dedicated agent, with sources carried on the agent instances | Proposed |
@@ -134,3 +134,7 @@ Briefly describe alternatives that were rejected and why.
 | [079](./079-issue-write-tools-authorization.md) | Authorize issue creation and update by field, and hide issues the user cannot see | Accepted |
 | [080](./080-user-tools-argument-allowlist-and-visibility.md) | Check every user tool argument, build SQL from constants, and return only visible users | Accepted |
 | [081](./081-deny-ai-helper-permissions-to-anonymous-user.md) | Deny every AI Helper permission to the anonymous user | Accepted |
+| [082](./082-activity-event-url-relative-path.md) | Return activity event_url as a path on the Redmine host | Accepted |
+| [083](./083-send-profile-max-tokens-only-when-positive.md) | Send the model profile's max_tokens only when it is a positive integer | Accepted |
+| [084](./084-let-openai-compatible-profiles-choose-api-protocol.md) | Let OpenAI-compatible profiles choose the API protocol | Accepted |
+| [085](./085-ai-helper-data-follows-redmine-field-visibility.md) | AI Helper data follows Redmine's field-level visibility for the viewer | Accepted |

@@ -173,6 +173,20 @@ class RedmineAiHelper::Agents::IssueReadAgentTest < ActiveSupport::TestCase
         assert_equal golden, @captured_prompt
       end
 
+      should "include journals in chronological order with an id tie-break" do
+        early = Time.utc(2026, 1, 17, 9)
+        late = early + 1.hour
+        notes = [ "fixture journal first", "fixture journal second", "fixture journal last" ]
+
+        Journal.create!(journalized: @issue, user: @user, notes: notes.last, created_on: late)
+        Journal.create!(journalized: @issue, user: @user, notes: notes.first, created_on: early)
+        Journal.create!(journalized: @issue, user: @user, notes: notes.second, created_on: early)
+
+        @agent.issue_summary(issue: @issue.reload)
+
+        assert_equal notes, @captured_prompt.scan(/fixture journal (?:first|second|last)/)
+      end
+
       should "not create a project settings row when none exists (read-only summary path)" do
         AiHelperProjectSetting.where(project_id: @issue.project_id).delete_all
 
@@ -301,6 +315,44 @@ class RedmineAiHelper::Agents::IssueReadAgentTest < ActiveSupport::TestCase
         end
 
         assert_equal "Group summary", result
+      end
+    end
+
+    context "private notes in prompts for a member without view_private_notes" do
+      setup do
+        @member, = login_as_project_member([ :add_issue_notes ], project: @project)
+        create_private_note_pair(@issue, @member, "VPRIV-AGENT")
+        @issue.reload
+        @captured = nil
+      end
+
+      should "leave the foreign private note out of the reply prompt" do
+        @agent.stubs(:think_chat).with { |messages, *_rest, **_kw| @captured = messages.first[:content]; true }.returns("reply")
+
+        @agent.generate_issue_reply(issue: @issue, instructions: "reply")
+
+        assert_includes @captured, "VPRIV-AGENT own"
+        assert_not_includes @captured, "VPRIV-AGENT foreign"
+      end
+
+      should "leave the foreign private note out of the summary prompt data" do
+        data = @agent.send(:build_summary_issue_data, @issue, nil)
+
+        assert_includes data.to_json, "VPRIV-AGENT own"
+        assert_not_includes data.to_json, "VPRIV-AGENT foreign"
+      end
+
+      should "hand the note candidate selection issue data without the foreign private note" do
+        # select_note_candidates drops private notes itself, so the issue data it receives
+        # is the only place the IssueJson guard can be observed.
+        received = nil
+        @agent.stubs(:select_note_candidates).with { |issue_data, _journal| received = issue_data; true }.returns([])
+
+        @agent.send(:build_note_specific_context, @issue)
+
+        notes = received[:journals].map { |j| j[:notes] }
+        assert_includes notes, "VPRIV-AGENT own", "the searched journals must be found"
+        assert_not_includes notes, "VPRIV-AGENT foreign"
       end
     end
 

@@ -1,8 +1,8 @@
 ---
 title: Project Health Report
 type: component
-sources: [S002, S003, S011, S038, S049, S050, S051, S054]
-updated: 2026-11-21
+sources: [S002, S003, S011, S038, S049, S050, S051, S054, S079]
+updated: 2026-12-12
 ---
 
 # Project Health Report
@@ -24,7 +24,8 @@ generation with a **dual-pattern** strategy (S011):
 - **Time-period**: with no open versions, it aggregates metrics over fixed
   windows — "Last 1 Week", "Last 1 Month" (S011).
 - **Both** patterns append commit/author activity via
-  `ProjectTools#calculate_repository_metrics` (S011).
+  `ProjectMetricsCalculator#calculate_repository_metrics` (S011), only for a viewer holding
+  `view_changesets` (S079).
 
 Data is gathered across issues, versions, and repository activity: `ProjectTools`
 (see [Tool System](./tool-system.md)) collects the metrics, `ProjectAgent`
@@ -66,6 +67,15 @@ export zip and gotchas: [Health Report Charts](./health-report-charts.md).
 ## Export, UI & REST API
 
 PDF and Markdown-zip export, server-side `md_to_html` rendering, the master-detail view and the `POST .../health_report.json` REST API are on [Health Report Export, UI & REST API](./health-report-export-and-api.md) (S002, S011, S038, S049, S051).
+
+## Field-level visibility
+
+`get_metrics` and the repository entries follow the viewer's permissions, and the report prompts
+omit absent data instead of reporting zeros; see
+[Field-Level Visibility of AI Helper Data](./issue-data-field-visibility.md) (S079). The metrics are
+limited to what the requesting user may see when a report is created. Who may read a saved report
+does not change: every user who can use AI Helper in the project can read it, so a report created by
+a user with more permissions stays readable by users with fewer.
 
 ## Related
 

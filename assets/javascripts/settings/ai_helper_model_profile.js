@@ -78,6 +78,32 @@ const AiHelperModelProfile = (() => {
   }
 
   /**
+   * Remove surrounding whitespace from the max tokens field before its value is
+   * sent, because the server rejects it. Other fields are left as typed.
+   */
+  function trimMaxTokens() {
+    const input = document.getElementById('ai_helper_model_profile_max_tokens');
+    if (input) {input.value = input.value.trim();}
+  }
+
+  /**
+   * Prevent browser autofill from injecting saved credentials into sensitive
+   * fields. The fields are rendered readonly so the browser skips them;
+   * the readonly attribute is removed on the first user interaction.
+   * @param {string[]} ids - IDs of the readonly-by-default inputs.
+   */
+  function clearReadonlyOnInteraction(ids) {
+    ids.forEach(function(id) {
+      const input = document.getElementById(id);
+      if (input) {
+        const clearReadonly = function() { input.removeAttribute('readonly'); };
+        input.addEventListener('focus', clearReadonly);
+        input.addEventListener('mousedown', clearReadonly);
+      }
+    });
+  }
+
+  /**
    * Wire up the model profile form: LLM-type-driven field visibility,
    * autofill-prevention on sensitive fields, and the connection test button.
    */
@@ -112,6 +138,7 @@ const AiHelperModelProfile = (() => {
       const selectedValue = llmTypeSelect.value;
 
       setVisible(document.getElementById('ai-helper-model-base-uri'), isBaseUriRequired(selectedValue));
+      setVisible(document.getElementById('ai-helper-model-api-protocol'), selectedValue === config.compatibleType);
       setVisible(document.querySelector('#ai-helper-mode-access-key .required'), selectedValue !== config.compatibleType);
       setVisible(document.getElementById('ai-helper-model-organization-id'), selectedValue === config.openaiType);
       setVisible(document.getElementById('ai-helper-model-prompt-caching'), selectedValue === config.anthropicType);
@@ -123,16 +150,10 @@ const AiHelperModelProfile = (() => {
       handleLlmTypeChange();
     }
 
-    // Prevent browser autofill from injecting saved credentials into sensitive fields.
-    // Fields are rendered readonly so the browser skips them; readonly is removed on user interaction.
-    ['ai_helper_model_profile_organization_id', 'ai_helper_model_profile_access_key'].forEach(function(id) {
-      const input = document.getElementById(id);
-      if (input) {
-        const clearReadonly = function() { input.removeAttribute('readonly'); };
-        input.addEventListener('focus', clearReadonly);
-        input.addEventListener('mousedown', clearReadonly);
-      }
-    });
+    clearReadonlyOnInteraction(['ai_helper_model_profile_organization_id', 'ai_helper_model_profile_access_key']);
+
+    const profileForm = configContainer.closest('form');
+    if (profileForm) {profileForm.addEventListener('submit', trimMaxTokens);}
 
     // Connection test button
     const testConnectionBtn = document.getElementById('ai-helper-test-connection-btn');
@@ -147,6 +168,7 @@ const AiHelperModelProfile = (() => {
         testConnectionResult.textContent = '';
         testConnectionResult.className = '';
 
+        trimMaxTokens();
         const form = testConnectionBtn.closest('form');
         const formData = new FormData(form);
         const idField = document.getElementById('id');

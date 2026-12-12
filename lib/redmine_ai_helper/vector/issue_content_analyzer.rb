@@ -38,12 +38,16 @@ module RedmineAiHelper
       # LLM API and network errors give an empty result; other errors, such as an
       # attachment that cannot be read, are raised.
       # @param issue [Issue] The issue to analyze.
+      # @param viewer [User, nil] Whose view of the journal notes is analyzed. A User sees the
+      #   notes Redmine shows that user; nil means no particular viewer (vector data creation)
+      #   and drops every private note.
       # @return [Hash] A hash containing :summary (String) and :keywords (Array<String>).
       # @raise [EncodingError] if an Office attachment's converted text is not valid UTF-8.
-      def analyze(issue)
+      # @raise [ArgumentError] if viewer is neither a User nor nil.
+      def analyze(issue, viewer:)
         native = @llm_provider.supports_structured_output?
         format_instructions = native ? "" : RedmineAiHelper::Util::StructuredOutputHelper.get_format_instructions(JSON_SCHEMA)
-        prompt = build_prompt(issue, format_instructions)
+        prompt = build_prompt(issue, format_instructions, viewer: viewer)
         messages = [ { role: "user", content: prompt } ]
         file_paths = supported_attachment_paths(issue)
         schema_payload = native ? RedmineAiHelper::Util::StructuredOutputHelper.native_schema_payload(JSON_SCHEMA) : nil
@@ -58,15 +62,33 @@ module RedmineAiHelper
 
       private
 
+      # Select the journals whose notes the viewer may see, oldest first
+      # (created_on, then id, the order of Issue#visible_journals_with_index;
+      # has_many :journals defines no order).
+      # @param issue [Issue] The issue whose journals are selected.
+      # @param viewer [User, nil] A User sees what Redmine shows that user; nil drops every private note.
+      # @return [Array<Journal>] The journals.
+      def journals_for_viewer(issue, viewer)
+        case viewer
+        when User
+          issue.visible_journals_with_index(viewer)
+        when nil
+          issue.journals.reorder(:created_on, :id).reject(&:private_notes?)
+        else
+          raise ArgumentError, "viewer must be a User or nil, got #{viewer.class}"
+        end
+      end
+
       # Build the prompt for the LLM from the issue data.
       # @param issue [Issue] The issue to build a prompt for.
       # @param format_instructions [String] The format instructions for the output.
+      # @param viewer [User, nil] Whose view of the journal notes is used.
       # @return [String] The formatted prompt string.
-      def build_prompt(issue, format_instructions)
+      def build_prompt(issue, format_instructions, viewer:)
         issue_data = {
           subject: issue.subject,
           description: issue.description || "",
-          journals: issue.journals.map { |j| j.notes.to_s }.compact_blank
+          journals: journals_for_viewer(issue, viewer).map { |j| j.notes.to_s }.compact_blank
         }
 
         template = RedmineAiHelper::Util::PromptLoader.load_template("vector/issue_content_analysis")

@@ -30,6 +30,17 @@ class RedmineAiHelper::LlmClient::GeminiProviderTest < ActiveSupport::TestCase
       assert_instance_of RubyLLM::Context, @provider.context
     end
 
+    should "put max_tokens of the profile into the request payload" do
+      @gemini_profile.update!(max_tokens: 1024)
+      payload = payload_for_chat(@provider.create_chat)
+
+      assert_equal 1024, payload.dig(:generationConfig, :maxOutputTokens)
+    end
+
+    should "put no output cap into the request payload without max_tokens" do
+      assert_no_output_cap payload_for_chat(@provider.create_chat)
+    end
+
     should "memoize the context" do
       context1 = @provider.context
       context2 = @provider.context

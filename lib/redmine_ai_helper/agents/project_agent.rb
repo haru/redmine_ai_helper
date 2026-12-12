@@ -126,6 +126,8 @@ module RedmineAiHelper
       end
 
       def append_repository_metrics(project, metrics_list)
+        return unless User.current.allowed_to?(:view_changesets, project)
+
         one_week_ago = 1.week.ago.strftime("%Y-%m-%d")
         one_month_ago = 1.month.ago.strftime("%Y-%m-%d")
         today = Date.current.strftime("%Y-%m-%d")

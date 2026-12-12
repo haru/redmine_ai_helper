@@ -34,11 +34,13 @@ page files, not here.
 - [Log File Location Resolution](./pages/log-file-location-resolution.md) — ADR-039: finding the Redmine log from the runtime `Rails.logger` (BroadcastLogger → private `@logdev` → `LogDevice#filename`), sharing `CustomLogger.log_file_path` for the AI Helper log, and never reading a substitute file.
 - [AI Helper Log Location Rule](./pages/ai-helper-log-location-rule.md) — split from [log-file-location-resolution.md](./pages/log-file-location-resolution.md) to stay under the 600-word cap.
 - [Model Profile Temperature Is Optional](./pages/model-profile-optional-temperature.md) — ADR-042: blank temperature sends none (providers already skip nil), the validation/migration/connection-test changes, GPT-5 auto-correction kept, and alternatives rejected.
+- [Model Profile max_tokens Is Sent as the Output Cap](./pages/model-profile-max-tokens.md) — ADR-083: the profile cap is set per chat only when positive, shared save/connection-test validation, per-provider wire field names, Anthropic always sending one, stored 0 warned and ignored, rejected alternatives.
+- [Field-Level Visibility of AI Helper Data](./pages/issue-data-field-visibility.md) — ADR-085/GHSA-62wm-j2xx-55c8: issue, search, version and health report data follow Redmine's visibility for the viewer (private notes, hidden custom fields, spent time, revisions); keys are omitted not zeroed; the analyzer's `viewer:`; narrowed rescues; upgrade steps.
 - [Health Report Editing](./pages/health-report-editing.md) — feature 064: the `:edit_ai_helper_health_reports` permission, keeping original + latest only, optimistic locking, `\r` normalization for unchanged saves, anonymous-editor reassignment, overview-cache invalidation, and edited notices in exports.
 - [Health Report Markdown Rendering](./pages/health-report-markdown-rendering.md) — ADR-044/057: saved reports render via `md_to_html` regardless of text formatting with `table.list` styling and no client-side re-parse, the self-loaded CommonMark jsToolBar, the dedicated preview endpoint, and the server-rendered detail pane.
 - [Health Report Editor Toolbar & Preview](./pages/health-report-editor-toolbar-and-preview.md) — split from [health-report-markdown-rendering.md](./pages/health-report-markdown-rendering.md) to stay under the 600-word cap.
 - [Version Write Tools: Strict Input & Error Results](./pages/version-write-tools-error-policy.md) — ADR-047/048: why disallowed sharing/custom fields error instead of being dropped, and why user mistakes return `{ error: }` while system failures raise.
-- [RubyLLM 2.1 Migration](./pages/ruby-llm-2-1-migration.md) — feature 069: RubyLLM 2.1 and Ruby 3.2+, API style left to RubyLLM, Azure on `:azure`, built-in MCP client (no SSE / non-loopback http), and the 2.0 API changes absorbed.
+- [RubyLLM 2.1 Migration](./pages/ruby-llm-2-1-migration.md) — feature 069: RubyLLM 2.1 and Ruby 3.2+, API style left to RubyLLM (OpenAI-compatible now picks per profile, ADR-084), Azure on `:azure`, built-in MCP client (no SSE / non-loopback http), and the 2.0 API changes absorbed.
 - [Prompt Caching & Split System Prompt](./pages/prompt-caching.md) — feature 070/ADR-051: Anthropic-only cache breakpoints, the `Instructions(fixed, variable)` split, why other providers get one system string, `prompt_caching_enabled`, and Langfuse cache-token accounting.
 - [Web Search & Citations](./pages/web-search-citations.md) — feature 071/ADR-052: one dedicated `WebSearchAgent`, type-only provider support check, task-text-only requests, `WebCitation` value objects carried to the saved message, and display on screen and gateway.
 - [Health Report Detail Pane Layout](./pages/health-report-detail-pane-layout.md) — ADR-056: why the dashboard report clipped export links (non-flex body wrapper), moving the viewport cap from the pane to the frame, the edit-form and ≤900px exceptions, and rejected alternatives.
@@ -48,6 +50,7 @@ page files, not here.
 - [Health Report Charts Gotchas](./pages/health-report-charts-gotchas.md) — split from [health-report-charts.md](./pages/health-report-charts.md) to stay under the 600-word cap.
 - [Chat Popup Design Decisions](./pages/chat-popup-design-decisions.md) — ADR-064: why the sidebar element is moved not cloned, the storage split, z-index, Pointer Events, and every rejected alternative.
 - [Redmine 6 Fallbacks for Open Color Variables](./pages/redmine-6-open-color-fallbacks.md) — ADR-072: why the popup/Apply button went transparent on Redmine 6, the mandatory `var(--oc-*, fallback)` rule, and its test.
+- [Activity event_url as a Path](./pages/activity-event-url-path.md) — ADR-082: why `list_project_activities` returns `event_url` as a path string, the routing-error message and `acts_as_event` gotchas, how to test an undefined binary column, rejected alternatives.
 
 ## component
 - [Chat Channel Gateway Architecture](./pages/chat-channel-gateway-architecture.md) — core + adapters structure, capability declaration, and gateway operational model.
@@ -101,6 +104,7 @@ page files, not here.
 - [Multi-modal File Support](./pages/multi-modal-file-support.md) — supported file types, attachment-to-LLM setting, and vector-index integration.
 
 ## howto
+- [Finding Row-Order Dependent Tests](./pages/row-order-dependent-tests.md) — exposing tests that rely on unordered query results with SQLite `reverse_unordered_selects`, how to fix them, and the journals cases (#597, #599).
 - [Nginx SSE Proxy Settings](./pages/nginx-sse-proxy.md) — the five directives SSE streaming needs behind Nginx.
 - [Browser-Side JavaScript Tests](./pages/js-test-convention.md) — the ESLint+Vitest test runner (feature 046), the superseded self-contained `test/javascript/` convention, and how measurable browser behaviour is verified.
 - [Developing an Inbound Chat Adapter](./pages/inbound-adapter-development.md) — subclassing `InboundAdapter`: the methods to implement, settings and webhook URL, proxy rate limiting, and the reference-adapter test pattern.

@@ -237,6 +237,9 @@ ja:
       test_connection: "接続テスト"
       test_connection_success: "接続成功"
       test_connection_failed: "接続失敗"
+      api_protocols:
+        chat_completions: "Chat Completions API (/chat/completions)"
+        responses: "Responses API (/responses)"
       messages:
         confirm_delete: "このモデルプロファイルを削除してもよろしいですか？"
         must_be_valid_url: "は有効なURLを入力してください"
@@ -343,6 +346,7 @@ ja:
         http_proxy: "HTTPプロキシ"
         max_tokens: "MAXトークン数"
         prompt_caching_enabled: "プロンプトキャッシュ"
+        api_protocol: "API の種類"
       ai_helper_setting:
         model_profile_id: "モデル定義"
         additional_instructions: "追加の指示"

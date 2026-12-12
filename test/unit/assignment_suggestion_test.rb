@@ -31,6 +31,28 @@ class RedmineAiHelper::AssignmentSuggestionTest < ActiveSupport::TestCase
     end
 
     context "#suggest_from_history" do
+      context "when the external call fails" do
+        setup do
+          AiHelperSetting.stubs(:vector_search_enabled_for?).returns(true)
+        end
+
+        should "return no suggestions when the LLM call fails" do
+          RedmineAiHelper::Llm.any_instance.stubs(:find_similar_issues_by_content).raises(Faraday::ConnectionFailed.new("down"))
+
+          result = @suggestion.send(:suggest_from_history, subject: "Test", description: "desc", issue: nil)
+
+          assert_equal({ available: true, suggestions: [] }, result)
+        end
+
+        should "raise an error that is not a failure of the external call" do
+          RedmineAiHelper::Llm.any_instance.stubs(:find_similar_issues_by_content).raises(ArgumentError.new("viewer must be a User or nil"))
+
+          assert_raises(ArgumentError) do
+            @suggestion.send(:suggest_from_history, subject: "Test", description: "desc", issue: nil)
+          end
+        end
+      end
+
       context "when vector search is disabled" do
         setup do
           AiHelperSetting.stubs(:vector_search_enabled_for?).returns(false)

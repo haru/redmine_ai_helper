@@ -9,6 +9,7 @@ compatibility: Requires spec-kit project structure with .specify/ directory
 metadata:
   author: Tinesoft
   source: extension:token-budget
+  version: 1.0.1
 user-invocable: true
 disable-model-invocation: false
 ---

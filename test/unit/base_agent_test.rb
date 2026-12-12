@@ -392,6 +392,61 @@ class RedmineAiHelper::BaseAgentTest < ActiveSupport::TestCase
     end
   end
 
+  context "output token cap from the entry point" do
+    setup do
+      RedmineAiHelper::LlmProvider.unstub(:get_llm_provider)
+      profile = AiHelperModelProfile.create!(name: "cap", llm_type: "OpenAI", llm_model: "gpt-4o", access_key: "k", max_tokens: 1024)
+      think_profile = AiHelperModelProfile.create!(name: "cap-think", llm_type: "OpenAI", llm_model: "gpt-4o", access_key: "k", max_tokens: 8192)
+      AiHelperSetting.find_or_create.update!(model_profile_id: profile.id, use_think_model: true, think_model_profile_id: think_profile.id)
+      @agent = BaseAgentTestModele::TestAgent.new(project: @project)
+    end
+
+    should "send the normal profile's max_tokens from chat and the think profile's from think_chat" do
+      sent_caps = []
+      RubyLLM::Providers::OpenAI.any_instance.expects(:complete).twice.with do |*_args, **kwargs|
+        sent_caps << kwargs[:max_output_tokens]
+      end.returns(RubyLLM::Message.new(role: :assistant, content: "ok"))
+
+      messages = [ { role: "user", content: "hi" } ]
+      @agent.chat(messages)
+      @agent.think_chat(messages)
+
+      assert_equal [ 1024, 8192 ], sent_caps.last(2)
+    end
+  end
+
+  context "api protocol from the entry point" do
+    setup do
+      RedmineAiHelper::LlmProvider.unstub(:get_llm_provider)
+      base_uri = "https://api.custom-llm.com/v1"
+      profile = AiHelperModelProfile.create!(
+        name: "Test proto normal", llm_type: "OpenAICompatible", llm_model: "my-model",
+        access_key: "k", base_uri: base_uri, api_protocol: "responses"
+      )
+      think_profile = AiHelperModelProfile.create!(
+        name: "Test proto think", llm_type: "OpenAICompatible", llm_model: "my-think-model",
+        access_key: "k", base_uri: base_uri, api_protocol: "chat_completions"
+      )
+      AiHelperSetting.find_or_create.update!(model_profile_id: profile.id, use_think_model: true, think_model_profile_id: think_profile.id)
+      @base_uri = base_uri
+      @agent = BaseAgentTestModele::TestAgent.new(project: @project)
+    end
+
+    teardown do
+      AiHelperModelProfile.where(name: [ "Test proto normal", "Test proto think" ]).delete_all
+    end
+
+    # US1-4: only the Think profile talks the Chat Completions API; the normal
+    # profile still uses the Responses API.
+    should "send chat to /responses and only think_chat to /chat/completions" do
+      chat_urls = captured_request_urls(@base_uri) { @agent.chat([ { role: "user", content: "hi" } ]) }
+      think_urls = captured_request_urls(@base_uri) { @agent.think_chat([ { role: "user", content: "hi" } ]) }
+
+      assert_equal([ "#{@base_uri}/responses" ], chat_urls)
+      assert_equal([ "#{@base_uri}/chat/completions" ], think_urls)
+    end
+  end
+
   context "think_chat" do
     setup do
       @mock_think_provider = mock("think_llm_provider")

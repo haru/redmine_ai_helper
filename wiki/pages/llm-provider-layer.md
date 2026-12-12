@@ -1,8 +1,8 @@
 ---
 title: LLM Provider Layer
 type: component
-sources: [S009, S021, S037, S039, S042, S043, S044]
-updated: 2026-11-21
+sources: [S009, S021, S037, S039, S042, S043, S044, S076]
+updated: 2026-12-11
 ---
 
 # LLM Provider Layer
@@ -40,10 +40,17 @@ Five provider types map to concrete classes: `OpenAiProvider`,
 ## Configuration from the profile
 
 `AiHelperModelProfile` supplies API keys/org IDs, base URIs, model names,
-temperature, max tokens, and the embedding model (S009). The layer applies max
-tokens, temperature, an optional user identifier (`apply_user_identifier` when
-`send_user_id_enabled`), and an HTTP proxy into `RubyLLM::Configuration` at
-context creation (S009). **API keys are per-profile and never mixed across
+temperature, max tokens, and the embedding model (S009). The layer applies an
+HTTP proxy into `RubyLLM::Configuration` at context creation, and the
+temperature and optional user identifier (`apply_user_identifier` when
+`send_user_id_enabled`) to each chat in `create_chat` (S009, S076).
+
+Max tokens is set per chat as the output cap (`configure_chat` →
+`apply_max_tokens`) only when the profile holds a positive integer; otherwise
+nothing is sent. See [Model Profile max_tokens](./model-profile-max-tokens.md)
+(ADR-083, S076).
+
+**API keys are per-profile and never mixed across
 provider contexts** (S009). A separate `embedding_model` decouples embeddings
 from the chat model for cost control (S009).
 

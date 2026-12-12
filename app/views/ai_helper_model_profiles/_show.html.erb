@@ -66,6 +66,13 @@
   <% end %>
 </p>
 <% end %>
+<% if @model_profile.api_protocol_applicable? %>
+<p>
+  <% # The content is passed explicitly: label_tag would humanize the attribute name to "Api type". %>
+  <%= label_tag(:ai_helper_model_profile_api_protocol, AiHelperModelProfile.human_attribute_name(:api_protocol)) %>
+  <%= @model_profile.display_api_protocol %>
+</p>
+<% end %>
 <% if @model_profile.http_proxy.present? %>
 <p>
   <%= label_tag AiHelperModelProfile.human_attribute_name(:http_proxy) %>

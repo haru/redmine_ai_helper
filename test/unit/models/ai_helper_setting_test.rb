@@ -120,29 +120,6 @@ class AiHelperSettingTest < ActiveSupport::TestCase
     end
   end
 
-  context "max_tokens" do
-    should "return nil if not set" do
-      @setting.model_profile.max_tokens = nil
-      @setting.model_profile.save!
-
-      assert_not @setting.max_tokens
-    end
-
-    should "return nil if max_tokens is 0" do
-      @setting.model_profile.max_tokens = 0
-      @setting.model_profile.save!
-
-      assert_not @setting.max_tokens
-    end
-
-    should "return value if max_token is setted" do
-      @setting.model_profile.max_tokens = 1000
-      @setting.model_profile.save!
-
-      assert_equal 1000, @setting.max_tokens
-    end
-  end
-
   context "vector registration target selection" do
     setup do
       # project_a / project_b have ai_helper enabled; project_c does not.

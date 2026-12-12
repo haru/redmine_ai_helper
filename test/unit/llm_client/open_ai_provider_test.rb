@@ -101,6 +101,26 @@ class RedmineAiHelper::LlmClient::OpenAiProviderTest < ActiveSupport::TestCase
       profile.destroy
     end
 
+    should "put max_tokens of the profile into the request payload" do
+      profile = AiHelperModelProfile.create!(
+        name: "OpenAI Capped Profile", llm_type: "OpenAI", llm_model: "gpt-4o-mini",
+        access_key: "test_key", max_tokens: 1024
+      )
+      provider = RedmineAiHelper::LlmClient::OpenAiProvider.new(model_profile: profile)
+      payload = payload_for_chat(provider.create_chat)
+
+      assert_equal 1024, payload[:max_output_tokens]
+    end
+
+    should "put no output cap into the request payload without max_tokens" do
+      profile = AiHelperModelProfile.create!(
+        name: "OpenAI Uncapped Profile", llm_type: "OpenAI", llm_model: "gpt-4o-mini", access_key: "test_key"
+      )
+      provider = RedmineAiHelper::LlmClient::OpenAiProvider.new(model_profile: profile)
+
+      assert_no_output_cap payload_for_chat(provider.create_chat)
+    end
+
     context "auto-fetch integration" do
       setup do
         @unregistered_model_id = "gpt-unregistered-test-999"
@@ -145,6 +165,18 @@ class RedmineAiHelper::LlmClient::OpenAiProviderTest < ActiveSupport::TestCase
       chat = @provider.create_chat(instructions: "Test prompt")
 
       assert_equal mock_chat, chat
+    end
+
+    # FR-003: a leftover chat_completions value on a non-compatible profile is ignored
+    should "ignore a stored api_protocol of chat_completions" do
+      @original_profile.update_column(:api_protocol, "chat_completions")
+      mock_context = mock("RubyLLM::Context")
+      mock_chat = mock("RubyLLM::Chat")
+      mock_chat.stubs(:with_temperature)
+      mock_context.expects(:chat).with(model: @setting.model_profile.llm_model).returns(mock_chat)
+      @provider.expects(:build_context).returns(mock_context)
+
+      @provider.create_chat
     end
 
     should "not pass protocol or reasoning options to context.chat so RubyLLM decides the API (FR-013)" do

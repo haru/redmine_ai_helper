@@ -28,7 +28,7 @@ module RedmineAiHelper
         end
       end
 
-      define_function :search_issues, description: "Search issues based on the filter conditions and return matching issues. Each issue includes project ({id, name}), estimated_hours, total_estimated_hours, spent_hours, and total_spent_hours. For search items with '_id', specify the ID instead of the name of the search target. If you do not know the ID, you need to call capable_issue_properties in advance to obtain the ID. Default limit is 50 issues. Only projects whose data is accessible via AI Helper to the current user can be searched (when the all_projects_scope setting is off, this means projects with the AI Helper module enabled). Omit project_id to search across all AI-Helper-accessible projects." do
+      define_function :search_issues, description: "Search issues based on the filter conditions and return matching issues. Each issue includes project ({id, name}), estimated_hours, total_estimated_hours, spent_hours, and total_spent_hours; spent_hours and total_spent_hours are omitted for an issue when the current user may not view spent time in its project. For search items with '_id', specify the ID instead of the name of the search target. If you do not know the ID, you need to call capable_issue_properties in advance to obtain the ID. Default limit is 50 issues. Only projects whose data is accessible via AI Helper to the current user can be searched (when the all_projects_scope setting is off, this means projects with the AI Helper module enabled). Omit project_id to search across all AI-Helper-accessible projects." do
         property :project_id, type: "integer", description: "The project ID of the project to search in. Only projects whose data is accessible via AI Helper to the current user can be searched. Omit this to search across all AI-Helper-accessible projects.", required: false
         property :limit, type: "integer", description: "Maximum number of issues to return. Default is 50.", required: false
         property :fields, type: "array", description: "Search fields for the issue." do
@@ -186,9 +186,10 @@ module RedmineAiHelper
         issues = issues.to_a
         hours_by_issue_id = batch_load_issue_hours(issues)
 
+        user = User.current
         issues.map do |issue|
           hours = hours_by_issue_id[issue.id]
-          {
+          data = {
             id: issue.id,
             subject: issue.subject,
             description: issue.description,
@@ -206,8 +207,11 @@ module RedmineAiHelper
             total_estimated_hours: hours[:total_estimated_hours],
             spent_hours: hours[:spent_hours],
             total_spent_hours: hours[:total_spent_hours],
-            custom_fields: format_custom_fields(issue)
+            custom_fields: format_custom_fields(issue, user)
           }
+          # Omit (not zero) the spent time keys when the user may not view spent time in the issue's project.
+          data = data.except(*RedmineAiHelper::Util::IssueJson::SPENT_TIME_KEYS) unless user.allowed_to?(:view_time_entries, issue.project)
+          data
         end
       end
 
@@ -262,9 +266,10 @@ module RedmineAiHelper
 
       # Format custom field values for an issue
       # @param issue [Issue] The issue to get custom fields from
+      # @param user [User] The user whose visibility applies (role-restricted fields are dropped)
       # @return [Array<Hash>] Array of custom field hashes with id, name, and value
-      def format_custom_fields(issue)
-        issue.custom_field_values.map do |cfv|
+      def format_custom_fields(issue, user)
+        issue.visible_custom_field_values(user).map do |cfv|
           { id: cfv.custom_field.id, name: cfv.custom_field.name, value: cfv.value }
         end
       end

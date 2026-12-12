@@ -175,7 +175,7 @@ class RedmineAiHelper::Vector::IssueVectorDbTest < ActiveSupport::TestCase
 
       should "generate structured content with summary and keywords" do
         # Mock IssueContentAnalyzer to return expected analysis result
-        @mock_analyzer.expects(:analyze).with(@issue).returns(@analysis_result)
+        @mock_analyzer.expects(:analyze).with(@issue, viewer: nil).returns(@analysis_result)
         RedmineAiHelper::Vector::IssueContentAnalyzer.expects(:new).returns(@mock_analyzer)
 
         json_data = @vector_db.data_to_json(@issue)
@@ -188,7 +188,7 @@ class RedmineAiHelper::Vector::IssueVectorDbTest < ActiveSupport::TestCase
       end
 
       should "raise error when analyzer fails (no fallback)" do
-        @mock_analyzer.expects(:analyze).with(@issue).raises(StandardError.new("LLM call failed"))
+        @mock_analyzer.expects(:analyze).with(@issue, viewer: nil).raises(StandardError.new("LLM call failed"))
         RedmineAiHelper::Vector::IssueContentAnalyzer.expects(:new).returns(@mock_analyzer)
 
         assert_raises(StandardError, "LLM call failed") do
@@ -197,7 +197,7 @@ class RedmineAiHelper::Vector::IssueVectorDbTest < ActiveSupport::TestCase
       end
 
       should "include Title, Summary, Keywords, Description sections in content" do
-        @mock_analyzer.expects(:analyze).with(@issue).returns(@analysis_result)
+        @mock_analyzer.expects(:analyze).with(@issue, viewer: nil).returns(@analysis_result)
         RedmineAiHelper::Vector::IssueContentAnalyzer.expects(:new).returns(@mock_analyzer)
 
         json_data = @vector_db.data_to_json(@issue)
@@ -217,7 +217,7 @@ class RedmineAiHelper::Vector::IssueVectorDbTest < ActiveSupport::TestCase
         long_description = "A" * 600
         @issue.description = long_description
 
-        @mock_analyzer.expects(:analyze).with(@issue).returns(@analysis_result)
+        @mock_analyzer.expects(:analyze).with(@issue, viewer: nil).returns(@analysis_result)
         RedmineAiHelper::Vector::IssueContentAnalyzer.expects(:new).returns(@mock_analyzer)
 
         json_data = @vector_db.data_to_json(@issue)
@@ -235,13 +235,41 @@ class RedmineAiHelper::Vector::IssueVectorDbTest < ActiveSupport::TestCase
       should "truncate nil description to empty string" do
         @issue.description = nil
 
-        @mock_analyzer.expects(:analyze).with(@issue).returns(@analysis_result)
+        @mock_analyzer.expects(:analyze).with(@issue, viewer: nil).returns(@analysis_result)
         RedmineAiHelper::Vector::IssueContentAnalyzer.expects(:new).returns(@mock_analyzer)
 
         json_data = @vector_db.data_to_json(@issue)
         content = json_data[:content]
 
         assert_match(/Description:\s*$/, content)
+      end
+    end
+
+    context "data_to_json private notes" do
+      should "keep every private note out of the vector content prompt" do
+        create_issue_note(@issue, "VPRIV-VEC foreign", user: User.find(2), private_notes: true)
+        create_issue_note(@issue, "VPRIV-VEC public", user: User.find(2))
+        captured = capture_issue_content_analysis_prompt
+
+        @vector_db.data_to_json(@issue)
+
+        assert_includes captured[:prompt], "VPRIV-VEC public"
+        assert_not_includes captured[:prompt], "VPRIV-VEC foreign"
+      end
+    end
+
+    context "data_to_json journal note order" do
+      should "pass journal notes to the analysis prompt oldest first" do
+        base = Time.utc(2026, 1, 1, 12, 0, 0)
+        create_journal_note(@issue, "VJORD-C newest note", base)
+        create_journal_note(@issue, "VJORD-B middle note", base - 1.day)
+        create_journal_note(@issue, "VJORD-A oldest note", base - 2.days)
+
+        captured = capture_issue_content_analysis_prompt
+
+        @vector_db.data_to_json(@issue)
+
+        assert_equal [ "VJORD-A", "VJORD-B", "VJORD-C" ], captured[:prompt].scan(/VJORD-[A-Z]/)
       end
     end
   end

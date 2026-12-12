@@ -79,6 +79,12 @@ class AiHelperModelProfilesController < ApplicationController
       return
     end
 
+    connection_test_errors = temp_profile.connection_test_errors
+    if connection_test_errors.any?
+      render json: { success: false, error: connection_test_errors.join(", ") }, status: :unprocessable_content
+      return
+    end
+
     provider = RedmineAiHelper::LlmProvider.provider_for_profile(temp_profile)
     chat = provider.create_chat
     chat.ask("hi")

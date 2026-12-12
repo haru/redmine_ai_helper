@@ -1,8 +1,8 @@
 ---
 title: RubyLLM 2.1 Migration
 type: decision
-sources: [S042]
-updated: 2026-10-11
+sources: [S042, S078]
+updated: 2026-12-12
 ---
 
 # RubyLLM 2.1 Migration
@@ -16,9 +16,9 @@ Feature 069 moves the plugin from RubyLLM 1.16 to `~> 2.1.0`, drops `ruby_llm-mc
 
 ## Chat API choice is left to RubyLLM
 
-No `protocol:` option is passed. OpenAI and OpenAI-compatible profiles therefore use the Responses API (which fixes the gpt-6 tool-call Issue #480). Azure keeps Chat Completions except for newer GPT-5.x/6+ deployment names (S042).
+No `protocol:` option is passed. OpenAI profiles therefore use the Responses API (which fixes the gpt-6 tool-call Issue #480). Azure keeps Chat Completions except for newer GPT-5.x/6+ deployment names (S042).
 
-> Consequence: OpenAI-compatible servers without a Responses API (many Ollama/vLLM/LM Studio setups) stop working. Forcing `protocol: :chat_completions` for them was rejected by the user (S042).
+> Superseded for OpenAI-compatible profiles (ADR-084, feature 101): the profile's `api_protocol` choice is passed to `context.chat(protocol:)` explicitly, so the administrator picks Chat Completions (`/chat/completions`, `max_completion_tokens`) for servers without a Responses API, or Responses (`/responses`, `max_output_tokens`). The default stays `"responses"`, which is what RubyLLM picked before the column existed, except for audio/realtime-named and search-preview model names: RubyLLM sent those to `/chat/completions` and they now go to `/responses` (S078). Embeddings are unaffected (`{base}/embeddings`, `{model, input}`) because `config.openai_protocol` is not set.
 
 ## Azure uses the `:azure` provider
 

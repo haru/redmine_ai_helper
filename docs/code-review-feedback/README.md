@@ -224,3 +224,22 @@ A concrete, checkable rule to apply when generating future code.
 | [CRF-138](./138-nil-delegation-test-passed-without-super.md) | Tests of the nil action passed even if the override answered by itself | test-gap | Local AI review | Not yet |
 | [CRF-139](./139-permission-list-built-on-every-check.md) | Permission check built a filtered permission list on every call | performance | Local AI review | Not yet |
 | [CRF-140](./140-permission-list-constant-copied-across-tests.md) | The AI Helper permission list was written out in three test files | readability | Local AI review | AGENTS.md |
+| [CRF-141](./141-unroutable-hash-error-message-carried-records.md) | A routing error message carried the records the change was meant to keep out | security | Local AI review | Not yet |
+| [CRF-142](./142-event-url-comments-and-adr-misstated-behaviour.md) | Comment, description and ADR misstated how event_url and the returned path behave | doc-comment | Local AI review | Not yet |
+| [CRF-143](./143-activity-url-tests-missed-failure-entry-point-and-were-duplicated.md) | Activity URL tests missed the failure path through MCP and duplicated the MCP call | test-gap | Local AI review | Not yet |
+| [CRF-144](./144-max-tokens-inputs-and-chat-stubs-copied.md) | Invalid max_tokens inputs and provider chat stubs were copied across tests | readability | Local AI review | AGENTS.md |
+| [CRF-145](./145-controller-ran-model-validators.md) | The controller ran the model validators by hand | readability | Local AI review | Not yet |
+| [CRF-146](./146-max-tokens-accept-and-repair-paths-untested.md) | Tests of the max_tokens validation missed the accept and repair paths | test-gap | Local AI review | Not yet |
+| [CRF-147](./147-invalid-stored-max-tokens-ignored-silently.md) | A stored max_tokens of 0 or less was ignored without a log line | error-handling | Local AI review | Not yet |
+| [CRF-148](./148-anthropic-default-cap-described-loosely.md) | The Anthropic max_tokens sent without a cap was called a library default | doc-comment | Local AI review | AGENTS.md |
+| [CRF-149](./149-chat-setup-copied-in-three-providers.md) | Chat setup steps were copied in three providers | readability | Local AI review | Not yet |
+| [CRF-150](./150-unchanged-behaviour-claim-omitted-known-exception.md) | Docs said behaviour was unchanged and narrowed a library claim without checking | doc-comment | Local AI review | Not yet |
+| [CRF-151](./151-protocol-tests-did-not-pin-destination-and-entry-points.md) | Protocol tests did not pin the request host, the ignored case or the connection-test path | test-gap | Local AI review | Not yet |
+| [CRF-152](./152-stale-names-and-duplicated-rules-in-new-code.md) | A comment named a nonexistent method and the same rule was written in several places | readability | Local AI review | Not yet |
+| [CRF-153](./153-select-fixture-lacked-the-option-under-test.md) | A select fixture lacked the option a test assigned, so the gemini case checked nothing | test-gap | GitHub Copilot | Not yet |
+| [CRF-154](./154-catch-all-rescues-in-callers-hid-visibility-errors.md) | Catch-all rescues in callers turned visibility errors into empty results | error-handling | Local AI review | Not yet |
+| [CRF-155](./155-version-estimated-hours-summed-invisible-issues.md) | version_info summed the estimated hours of issues the viewer cannot see | permission | Local AI review | Not yet |
+| [CRF-156](./156-visibility-tests-missed-paths-and-could-not-fail.md) | Visibility tests skipped the date and version paths, one could not fail, and two were weak | test-gap | Local AI review | Not yet |
+| [CRF-157](./157-adr-and-comments-diverged-from-code-and-research.md) | ADR-085, research, YARD and wiki text diverged from the code and from research.md | doc-comment | Local AI review | Not yet |
+| [CRF-158](./158-spent-time-omission-written-four-ways-and-test-setup-duplicated.md) | The spent-time omission and the member-login test setup were written several different ways | readability | Local AI review | Not yet |
+| [CRF-159](./159-journal-count-test-missed-role-hidden-custom-field-changes.md) | Journal-count test covered private notes but not role-hidden custom-field changes | test-gap | GitHub Copilot | Not yet |
