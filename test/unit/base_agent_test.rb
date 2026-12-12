@@ -415,6 +415,38 @@ class RedmineAiHelper::BaseAgentTest < ActiveSupport::TestCase
     end
   end
 
+  context "api protocol from the entry point" do
+    setup do
+      RedmineAiHelper::LlmProvider.unstub(:get_llm_provider)
+      base_uri = "https://api.custom-llm.com/v1"
+      profile = AiHelperModelProfile.create!(
+        name: "Test proto normal", llm_type: "OpenAICompatible", llm_model: "my-model",
+        access_key: "k", base_uri: base_uri, api_protocol: "responses"
+      )
+      think_profile = AiHelperModelProfile.create!(
+        name: "Test proto think", llm_type: "OpenAICompatible", llm_model: "my-think-model",
+        access_key: "k", base_uri: base_uri, api_protocol: "chat_completions"
+      )
+      AiHelperSetting.find_or_create.update!(model_profile_id: profile.id, use_think_model: true, think_model_profile_id: think_profile.id)
+      @base_uri = base_uri
+      @agent = BaseAgentTestModele::TestAgent.new(project: @project)
+    end
+
+    teardown do
+      AiHelperModelProfile.where(name: [ "Test proto normal", "Test proto think" ]).delete_all
+    end
+
+    # US1-4: only the Think profile talks the Chat Completions API; the normal
+    # profile still uses the Responses API.
+    should "send chat to /responses and only think_chat to /chat/completions" do
+      chat_urls = captured_request_urls(@base_uri) { @agent.chat([ { role: "user", content: "hi" } ]) }
+      think_urls = captured_request_urls(@base_uri) { @agent.think_chat([ { role: "user", content: "hi" } ]) }
+
+      assert_equal([ "#{@base_uri}/responses" ], chat_urls)
+      assert_equal([ "#{@base_uri}/chat/completions" ], think_urls)
+    end
+  end
+
   context "think_chat" do
     setup do
       @mock_think_provider = mock("think_llm_provider")

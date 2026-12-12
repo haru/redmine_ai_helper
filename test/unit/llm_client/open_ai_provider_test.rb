@@ -167,6 +167,18 @@ class RedmineAiHelper::LlmClient::OpenAiProviderTest < ActiveSupport::TestCase
       assert_equal mock_chat, chat
     end
 
+    # FR-003: a leftover chat_completions value on a non-compatible profile is ignored
+    should "ignore a stored api_protocol of chat_completions" do
+      @original_profile.update_column(:api_protocol, "chat_completions")
+      mock_context = mock("RubyLLM::Context")
+      mock_chat = mock("RubyLLM::Chat")
+      mock_chat.stubs(:with_temperature)
+      mock_context.expects(:chat).with(model: @setting.model_profile.llm_model).returns(mock_chat)
+      @provider.expects(:build_context).returns(mock_context)
+
+      @provider.create_chat
+    end
+
     should "not pass protocol or reasoning options to context.chat so RubyLLM decides the API (FR-013)" do
       mock_context = mock("RubyLLM::Context")
       mock_chat = mock("RubyLLM::Chat")

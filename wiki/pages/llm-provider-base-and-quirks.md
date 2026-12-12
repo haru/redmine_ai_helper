@@ -1,8 +1,8 @@
 ---
 title: LLM Provider Base Class & Quirks
 type: component
-sources: [S009, S021, S037, S039, S042]
-updated: 2026-11-21
+sources: [S009, S021, S037, S039, S042, S078]
+updated: 2026-12-12
 ---
 
 # LLM Provider Base Class & Quirks
@@ -46,9 +46,11 @@ All inherit `RedmineAiHelper::LlmClient::BaseProvider` (S009):
 - **Azure OpenAI**: deployment-based — `assume_model_exists: true`, with the
   endpoint taken from the profile's `base_uri` (S009). Since RubyLLM 2.1 it uses
   `provider: :azure` with `azure_api_base`/`azure_api_key` instead of `:openai` (S042).
-- **API style is left to RubyLLM** (no `protocol:` passed): OpenAI and
-  OpenAI-compatible use the Responses API, which some compatible servers lack
-  (S042). See [RubyLLM 2.1 Migration](./ruby-llm-2-1-migration.md).
+- **API style**: OpenAI keeps leaving the choice to RubyLLM (no `protocol:`
+  passed). OpenAI-compatible passes the profile's `api_protocol` choice
+  (`chat_completions` or `responses`) to `context.chat(protocol:)`, so servers
+  without a Responses API pick Chat Completions (ADR-084, S078). See
+  [RubyLLM 2.1 Migration](./ruby-llm-2-1-migration.md).
 
 ## Related
 

@@ -38,6 +38,15 @@
   <p id="ai-helper-model-base-uri">
     <%= f.text_field :base_uri, size: 90, required: true %>
   </p>
+  <p id="ai-helper-model-api-protocol">
+    <label><%= AiHelperModelProfile.human_attribute_name(:api_protocol) %></label>
+    <% AiHelperModelProfile::API_PROTOCOLS.each do |protocol| %>
+      <label class="block">
+        <%= f.radio_button :api_protocol, protocol %>
+        <%= AiHelperModelProfile.api_protocol_label(protocol) %>
+      </label>
+    <% end %>
+  </p>
   <p id="ai-helper-model-http-proxy">
     <%= f.text_field :http_proxy, size: 90 %>
   </p>

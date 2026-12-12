@@ -98,6 +98,15 @@ class RedmineAiHelper::LlmClient::AzureOpenAiProviderTest < ActiveSupport::TestC
       assert_equal mock_chat, chat
     end
 
+    # FR-003: a leftover chat_completions value on a non-compatible profile is ignored
+    should "ignore a stored api_protocol of chat_completions" do
+      @azure_profile.update_column(:api_protocol, "chat_completions")
+      mock_chat = stub_provider_chat(@provider, model: @azure_profile.llm_model, provider: :azure, assume_model_exists: true)
+      mock_chat.stubs(:with_temperature)
+
+      @provider.create_chat
+    end
+
     should "create chat without instructions when nil" do
       mock_chat = stub_provider_chat(@provider, model: @azure_profile.llm_model, provider: :azure, assume_model_exists: true)
       mock_chat.expects(:with_instructions).never

@@ -1,8 +1,8 @@
 ---
 title: Model Profile max_tokens Is Sent as the Output Cap
 type: decision
-sources: [S076]
-updated: 2026-12-11
+sources: [S076, S078]
+updated: 2026-12-12
 ---
 
 # Model Profile max_tokens Is Sent as the Output Cap
@@ -21,21 +21,24 @@ it had (ADR-083, issue #589). The column had no validation either, so non-numeri
 - Langfuse reads the same `provider.max_tokens`, so it records the cap actually set, or nil (S076).
 - Saving accepts blank or a positive integer (`numericality`, `only_integer`, `greater_than: 0`, `allow_nil`).
   Numericality checks the raw input, so `"12abc"` and `"1.9"` are rejected (S076).
-- The connection test runs the same validators through `AiHelperModelProfile#max_tokens_errors` before calling
-  the LLM and answers 422 with the save-time messages. `valid?` is not used: it rewrites temperature for GPT-5
-  and runs the other validations (S076).
+- The connection test runs the same validators through
+  `AiHelperModelProfile#connection_test_errors` — the `max_tokens` and
+  `api_protocol` validators — before calling the LLM and answers 422 with the
+  save-time messages. `valid?` is not used: it rewrites temperature for GPT-5
+  and runs the other validations (S076, ADR-084).
 - The profile form trims whitespace around this field on submit and before the connection test, because
   `" 1024 "` is rejected on the server (S076).
 
 ## Gotchas
 
-- RubyLLM names the request field per provider: OpenAI-compatible and OpenAI use `max_output_tokens` (Responses
-  protocol), Azure Chat Completions `max_completion_tokens`, Azure gpt-5.4+ `max_output_tokens`, Gemini
+- RubyLLM names the request field per provider: OpenAI uses `max_output_tokens`; OpenAI-compatible uses
+  `max_output_tokens` (Responses) or `max_completion_tokens` (Chat Completions choice, ADR-084, S078), Azure Chat Completions
+  `max_completion_tokens`, Azure gpt-5.4+ `max_output_tokens`, Gemini
   `generationConfig.maxOutputTokens`. The original spec assumed OpenAI-compatible sent `max_tokens`; it was
   corrected (S076).
 - Anthropic always sends `max_tokens`: the model's registered output limit, or 4096 when unknown (S076).
-- `max_tokens_errors` skips validator conditions (`if:`, `unless:`, `on:`), so a test pins that the
-  `max_tokens` validators have none (S076).
+- `connection_test_errors` skips validator conditions (`if:`, `unless:`, `on:`), so tests pin that the
+  `max_tokens` and `api_protocol` validators have none (S076, ADR-084).
 - A profile that already holds 0 or less cannot be saved or copied until the field is blank or positive (S076).
 - No upper bound is validated; a value above the 4-byte integer range is not caught by the validation (S076).
 - The Japanese message for a non-integer value is English, because Redmine's `ja.yml` lacks `not_an_integer`;

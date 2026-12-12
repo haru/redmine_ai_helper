@@ -1,8 +1,8 @@
 ---
 title: Prompt Caching & Split System Prompt
 type: decision
-sources: [S043]
-updated: 2026-10-11
+sources: [S043, S078]
+updated: 2026-12-12
 ---
 
 # Prompt Caching & Split System Prompt
@@ -32,10 +32,11 @@ automatic prefix caching (S043).
 
 ## Why only Anthropic
 
-A `cache_until_here` system message makes RubyLLM's Responses protocol (OpenAI /
-compatible) emit cache breakpoints, and some OpenAI-compatible servers reject
-two system messages. So `BaseProvider` joins both parts into **one** system
-string with no markers (S043).
+A `cache_until_here` system message makes RubyLLM's OpenAI-style protocols
+(Responses and Chat Completions, so OpenAI / compatible profiles whichever API
+type they chose) emit cache breakpoints, and some OpenAI-compatible servers
+reject two system messages. So `BaseProvider` joins both parts into **one**
+system string with no markers (S043, S078).
 
 ## Split system prompt
 

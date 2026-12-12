@@ -237,6 +237,9 @@ en:
       test_connection: "Test Connection"
       test_connection_success: "Connection successful"
       test_connection_failed: "Connection failed"
+      api_protocols:
+        chat_completions: "Chat Completions API (/chat/completions)"
+        responses: "Responses API (/responses)"
       messages:
         confirm_delete: "Are you sure you want to delete this model profile?"
         must_be_valid_url: "must be a valid URL"
@@ -343,6 +346,7 @@ en:
         http_proxy: "HTTP Proxy"
         max_tokens: "Max tokens"
         prompt_caching_enabled: "Prompt caching"
+        api_protocol: "API type"
       ai_helper_setting:
         model_profile_id: "Model profile"
         additional_instructions: "Additional instructions"

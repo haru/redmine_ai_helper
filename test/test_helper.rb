@@ -84,8 +84,55 @@ module ProviderChatStubHelper
 end
 ActiveSupport.on_load(:active_support_test_case) { include ProviderChatStubHelper }
 
+# Captures the HTTP requests RubyLLM would send.
+module ProviderRequestCapture
+  # Raised to stop a request after its URL has been captured.
+  class Stopped < StandardError; end
+
+  # Captures the destination and body of every HTTP request the block makes.
+  # Each request is stopped at Faraday::Connection#run_request, the outermost
+  # HTTP boundary of a RubyLLM request, so no real HTTP call happens.
+  # @param base_uri [String] the base URL the endpoint's connection is built
+  #   from; request URLs are joined onto it the way Faraday does
+  # @yield the code that makes the requests
+  # @return [Array<Hash>] one { url:, body: } entry per request, in order;
+  #   body is the request body as passed to Faraday (a Hash for JSON requests)
+  def capture_http_requests(base_uri)
+    requests = []
+    joiner = Faraday::Connection.new(base_uri)
+    Faraday::Connection.any_instance.stubs(:run_request).with do |_method, url, body, _headers|
+      requests << { url: joiner.build_exclusive_url(url).to_s, body: body }
+      raise Stopped
+    end
+    yield
+    requests
+  ensure
+    Faraday::Connection.any_instance.unstub(:run_request)
+  end
+
+  # Returns the URLs of the HTTP requests a block makes. Every request is
+  # stopped after capture, so the block is expected to raise Stopped.
+  # @param base_uri [String] see capture_http_requests
+  # @yield the code that makes the requests
+  # @return [Array<String>] the captured request URLs, in order
+  def captured_request_urls(base_uri, &block)
+    capture_http_requests(base_uri) { assert_raise(Stopped, &block) }.map { |request| request[:url] }
+  end
+end
+ActiveSupport.on_load(:active_support_test_case) { include ProviderRequestCapture }
+
 # Renders LLM request payloads for the provider tests.
 module ProviderPayloadHelper
+  # Renders the request payload with the protocol the chat itself carries.
+  # payload_for_chat uses provider.protocol_for(chat.model), which ignores the
+  # per-chat protocol override, so this is needed to check OpenAI-compatible
+  # requests whose protocol the profile chose.
+  # @param chat [RubyLLM::Chat] the configured chat
+  # @return [Hash] the request payload
+  def rendered_payload(chat)
+    chat.render
+  end
+
   # Renders the request payload the chat's protocol would send.
   # Calls RubyLLM internals (protocol_for / render_payload) on purpose, to check
   # the actual wire format; update this helper when upgrading RubyLLM.
