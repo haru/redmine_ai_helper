@@ -403,8 +403,13 @@ class AiHelperModelProfileTest < ActiveSupport::TestCase
   def test_the_database_rejects_a_null_api_protocol
     profile = AiHelperModelProfile.create!(@valid_attributes)
 
+    # A failed statement aborts the whole PostgreSQL transaction, which would
+    # make the teardown's DELETE fail with PG::InFailedSqlTransaction. Run the
+    # violation inside a savepoint so the test transaction stays usable.
     assert_raises(ActiveRecord::NotNullViolation) do
-      profile.update_column(:api_protocol, nil)
+      ActiveRecord::Base.transaction(requires_new: true) do
+        profile.update_column(:api_protocol, nil)
+      end
     end
   end
 
