@@ -376,6 +376,7 @@ When vector search is enabled, attachment contents are also incorporated into th
    - Name: Enter a name for the model profile
    - Access Key: Enter the API key for the AI service
    - Model name: Specify the AI model name (e.g., gpt-4.1-mini)
+   - API type (OpenAI Compatible only): Choose which API the server exposes — Responses API (/responses) or Chat Completions API (/chat/completions). Responses is selected by default. Servers that do not implement the Responses API (many Ollama, vLLM and LM Studio setups) need Chat Completions; the connection test verifies the choice.
    - Temperature: Optionally set the temperature for the AI model (e.g., 0.7). Leave it blank to omit the parameter and use the AI service's default (required for models that reject temperature).
    - Prompt caching (Anthropic only): Enabled by default. The system prompt, tool definitions and conversation history are cached by Anthropic (default 5-minute lifetime) to reduce input cost and latency. Uncheck it to disable caching for that profile. Other providers ignore this setting; OpenAI, Azure OpenAI and Gemini apply their own automatic prefix caching, and OpenAI-compatible servers may or may not. Cache read/write token counts reported by any provider are recorded in each Langfuse generation (`metadata.cache_read_input_tokens` / `cache_creation_input_tokens`).
 3. Select the model profile you created from the dropdown menu and save the settings.
@@ -697,7 +698,7 @@ langfuse:
 
 If you do not want the AI Helper to send anything outside your network, configure it as follows:
 
-- **LLM**: Use a locally hosted model through the OpenAI Compatible provider. The OpenAI Compatible provider communicates through the OpenAI Responses API (`/v1/responses`), so the server must support it; servers that only offer Chat Completions do not work.
+- **LLM**: Use a locally hosted model through the OpenAI Compatible provider. Choose the API type that the server exposes in the profile's "API type" setting: use **Chat Completions API (/chat/completions)** for servers that do not implement the OpenAI Responses API (many Ollama, vLLM and LM Studio setups), and **Responses API (/responses)** (the default) for servers that do.
 - **Vector search**: Use a locally hosted Qdrant, together with a local embedding model.
 - **Langfuse**: Use a self-hosted Langfuse instance, or leave Langfuse unconfigured.
 - **MCP servers**: Use only MCP servers that do not communicate externally.

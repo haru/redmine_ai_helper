@@ -79,9 +79,9 @@ class AiHelperModelProfilesController < ApplicationController
       return
     end
 
-    max_tokens_errors = temp_profile.max_tokens_errors
-    if max_tokens_errors.any?
-      render json: { success: false, error: max_tokens_errors.join(", ") }, status: :unprocessable_content
+    connection_test_errors = temp_profile.connection_test_errors
+    if connection_test_errors.any?
+      render json: { success: false, error: connection_test_errors.join(", ") }, status: :unprocessable_content
       return
     end
 

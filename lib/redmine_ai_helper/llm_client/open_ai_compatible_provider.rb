@@ -18,6 +18,7 @@ module RedmineAiHelper
         chat = context.chat(
           model: model_name,
           provider: :openai,
+          protocol: ruby_llm_protocol,
           assume_model_exists: true
         )
         configure_chat(chat, instructions: instructions, tools: tools)
@@ -36,6 +37,26 @@ module RedmineAiHelper
           config.openai_api_base = profile.base_uri
           config.openai_use_system_role = true
           configure_http_proxy(config)
+        end
+      end
+
+      private
+
+      # Converts the API type stored in the model profile into the protocol
+      # symbol RubyLLM expects. Responses is passed explicitly, so RubyLLM's
+      # automatic protocol selection never changes the endpoint.
+      # @return [Symbol] the protocol for the profile's API type
+      # @raise [ArgumentError] when the stored value is neither of the two
+      #   API types (the profile id and the value are named in the message)
+      def ruby_llm_protocol
+        profile = resolved_model_profile
+        case profile.api_protocol
+        when AiHelperModelProfile::API_PROTOCOL_CHAT_COMPLETIONS
+          :chat_completions
+        when AiHelperModelProfile::API_PROTOCOL_RESPONSES
+          :responses
+        else
+          raise ArgumentError, "Model profile #{profile.id || "(unsaved)"} has an unknown api_protocol: #{profile.api_protocol.inspect}"
         end
       end
     end

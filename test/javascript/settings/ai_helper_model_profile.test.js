@@ -183,7 +183,7 @@ describe("AiHelperModelProfile.initForm (from _form.html.erb)", () => {
 
     const llmTypeSelect = document.createElement("select");
     llmTypeSelect.id = "ai_helper_model_profile_llm_type";
-    ["openai", "openai_compatible", "azure_openai", "anthropic"].forEach((v) => {
+    ["openai", "openai_compatible", "azure_openai", "anthropic", "gemini"].forEach((v) => {
       const opt = document.createElement("option");
       opt.value = v;
       llmTypeSelect.appendChild(opt);
@@ -193,6 +193,16 @@ describe("AiHelperModelProfile.initForm (from _form.html.erb)", () => {
     const baseUriElement = document.createElement("p");
     baseUriElement.id = "ai-helper-model-base-uri";
     container.appendChild(baseUriElement);
+
+    // The ERB renders the API protocol radios between the base URI and the
+    // HTTP proxy, so the fixture nests them the same way.
+    const apiProtocolElement = document.createElement("p");
+    apiProtocolElement.id = "ai-helper-model-api-protocol";
+    container.appendChild(apiProtocolElement);
+
+    const httpProxyElement = document.createElement("p");
+    httpProxyElement.id = "ai-helper-model-http-proxy";
+    container.appendChild(httpProxyElement);
 
     const accessKeyWrapper = document.createElement("p");
     accessKeyWrapper.id = "ai-helper-mode-access-key";
@@ -209,7 +219,7 @@ describe("AiHelperModelProfile.initForm (from _form.html.erb)", () => {
     promptCachingElement.id = "ai-helper-model-prompt-caching";
     container.appendChild(promptCachingElement);
 
-    return { llmTypeSelect, baseUriElement, requiredSpan, organizationIdElement, promptCachingElement };
+    return { llmTypeSelect, baseUriElement, apiProtocolElement, httpProxyElement, requiredSpan, organizationIdElement, promptCachingElement };
   }
 
   afterEach(() => {
@@ -240,6 +250,33 @@ describe("AiHelperModelProfile.initForm (from _form.html.erb)", () => {
 
     expect(baseUriElement.style.display).toBe("block");
   });
+
+  it("shows the API protocol field for the compatible type on load and hides it on change", async () => {
+    const { llmTypeSelect, apiProtocolElement } = addFormMarkup();
+    llmTypeSelect.value = "openai_compatible";
+    await loadScript("assets/javascripts/settings/ai_helper_model_profile");
+    window.AiHelperModelProfile.initForm();
+
+    expect(apiProtocolElement.style.display).toBe("block");
+
+    llmTypeSelect.value = "openai";
+    llmTypeSelect.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(apiProtocolElement.style.display).toBe("none");
+  });
+
+  it.each(["openai", "azure_openai", "anthropic", "gemini"])(
+    "hides the API protocol field on load for the %s type",
+    async (llmType) => {
+      const { llmTypeSelect, apiProtocolElement } = addFormMarkup();
+      llmTypeSelect.value = llmType;
+      // An absent option would silently yield "", so pin the selection first.
+      expect(llmTypeSelect.value).toBe(llmType);
+      await loadScript("assets/javascripts/settings/ai_helper_model_profile");
+      window.AiHelperModelProfile.initForm();
+
+      expect(apiProtocolElement.style.display).toBe("none");
+    }
+  );
 
   it("hides the required marker on the access key for the compatible type only", async () => {
     const { llmTypeSelect, requiredSpan } = addFormMarkup();

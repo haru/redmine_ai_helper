@@ -233,3 +233,7 @@ A concrete, checkable rule to apply when generating future code.
 | [CRF-147](./147-invalid-stored-max-tokens-ignored-silently.md) | A stored max_tokens of 0 or less was ignored without a log line | error-handling | Local AI review | Not yet |
 | [CRF-148](./148-anthropic-default-cap-described-loosely.md) | The Anthropic max_tokens sent without a cap was called a library default | doc-comment | Local AI review | AGENTS.md |
 | [CRF-149](./149-chat-setup-copied-in-three-providers.md) | Chat setup steps were copied in three providers | readability | Local AI review | Not yet |
+| [CRF-150](./150-unchanged-behaviour-claim-omitted-known-exception.md) | Docs said behaviour was unchanged and narrowed a library claim without checking | doc-comment | Local AI review | Not yet |
+| [CRF-151](./151-protocol-tests-did-not-pin-destination-and-entry-points.md) | Protocol tests did not pin the request host, the ignored case or the connection-test path | test-gap | Local AI review | Not yet |
+| [CRF-152](./152-stale-names-and-duplicated-rules-in-new-code.md) | A comment named a nonexistent method and the same rule was written in several places | readability | Local AI review | Not yet |
+| [CRF-153](./153-select-fixture-lacked-the-option-under-test.md) | A select fixture lacked the option a test assigned, so the gemini case checked nothing | test-gap | GitHub Copilot | Not yet |
