@@ -30,6 +30,7 @@ AiHelperController  →  RedmineAiHelper::Llm  →  LeaderAgent  →  worker age
   [Custom Commands](./custom-commands.md).
 - `Llm` is the entry-point orchestrator: it creates the Langfuse trace and
   coordinates the agents (S005). Every request is traced for observability (S005).
+  Rejected final Langfuse uploads and connection failures are logged separately from completed answers.
 - `LeaderAgent` generates a **JSON-defined goal** (intent + required steps),
   streams a "Planning…" status, then sequences the specialized agents and
   aggregates their results into the final answer (S005). Backstories and

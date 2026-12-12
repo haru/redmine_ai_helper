@@ -1,11 +1,17 @@
+require "json"
+require "net/http"
+require "openssl"
 require "langfuse"
 require "redmine_ai_helper/util/config_file"
+require_relative "../logger"
 
 module RedmineAiHelper
   # Langfuse observability utilities for LLM call tracking and monitoring.
   module LangfuseUtil
     # Wrapper for Langfuse.
     class LangfuseWrapper
+      include RedmineAiHelper::Logger
+
       # @param input [String] The input string to be processed.
       def initialize(input:)
         config_yml = RedmineAiHelper::Util::ConfigFile.load_config[:langfuse]
@@ -82,12 +88,34 @@ module RedmineAiHelper
       end
 
       # Flushes pending Langfuse events, optionally updating the trace output beforehand.
+      # Upload errors are logged separately from the result of the completed agent request.
       # @param output [String, nil] If provided, updates the trace output before flushing.
       # @return [void]
       def flush(output: nil)
         return unless enabled?
-        update_trace_output(output: output) if output
-        Langfuse.flush
+
+        begin
+          update_trace_output(output: output) if output
+          Langfuse.flush
+        rescue Net::OpenTimeout, Net::ReadTimeout, Net::WriteTimeout, Net::HTTPBadResponse,
+               SocketError, SystemCallError, OpenSSL::SSL::SSLError, EOFError, JSON::ParserError => e
+          log_upload_failure(e.class.name)
+        rescue RuntimeError => e
+          # Langfuse 0.1.x raises a plain RuntimeError for non-success ingestion responses.
+          status = e.message[/\AAPI error: ([1-5]\d{2})(?:\s|\z)/, 1]
+          raise unless status
+
+          log_upload_failure("HTTP #{status}")
+        end
+      end
+
+      private
+
+      # Report an ingestion failure without logging the payload.
+      # @param reason [String] The response status or error class, without request or response data.
+      # @return [void]
+      def log_upload_failure(reason)
+        ai_helper_logger.warn "Langfuse upload failed for trace #{@trace&.id} (#{reason})"
       end
     end
 

@@ -114,6 +114,32 @@ class RedmineAiHelper::LangfuseUtil::LangfuseWrapperTest < ActiveSupport::TestCa
       @langfuse.expects(:update_trace_output).never
       @langfuse.flush
     end
+
+    should "log a rejected upload with its trace id and status" do
+      Langfuse.expects(:flush).raises(RuntimeError, "API error: 410 Gone")
+      logger = mock
+      logger.expects(:warn).with("Langfuse upload failed for trace test_trace_id (HTTP 410)")
+      @langfuse.stubs(:ai_helper_logger).returns(logger)
+
+      assert_nothing_raised { @langfuse.flush(output: "final answer") }
+    end
+
+    should "log a transport failure triggered while updating trace output" do
+      @langfuse.expects(:update_trace_output).with(output: "final answer").raises(Net::ReadTimeout)
+      Langfuse.expects(:flush).never
+      logger = mock
+      logger.expects(:warn).with("Langfuse upload failed for trace test_trace_id (Net::ReadTimeout)")
+      @langfuse.stubs(:ai_helper_logger).returns(logger)
+
+      assert_nothing_raised { @langfuse.flush(output: "final answer") }
+    end
+
+    should "raise unrelated runtime errors instead of hiding them" do
+      Langfuse.expects(:flush).raises(RuntimeError, "unexpected SDK state")
+
+      error = assert_raises(RuntimeError) { @langfuse.flush }
+      assert_equal "unexpected SDK state", error.message
+    end
   end
 
   class DummyClient

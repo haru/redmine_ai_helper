@@ -1219,6 +1219,17 @@ class RedmineAiHelper::LlmTest < ActiveSupport::TestCase
       end
     end
 
+    should "keep the completed answer and citations when Langfuse rejects the upload" do
+      use_profile("OpenAI", true)
+      RedmineAiHelper::LangfuseUtil::LangfuseWrapper.any_instance.stubs(:enabled?).returns(true)
+      Langfuse.expects(:flush).raises(RuntimeError, "API error: 410 Gone")
+
+      message = @llm.chat(@conversation, nil, {})
+
+      assert_equal "answer", message.content
+      assert_equal [ RedmineAiHelper::WebCitation.new(url: "https://example.com/a", title: "A") ], message.web_citations
+    end
+
     should "not set citations when the request fails" do
       use_profile("OpenAI", true)
       RedmineAiHelper::Agents::LeaderAgent.any_instance.stubs(:perform_user_request).raises(RuntimeError, "boom")

@@ -682,6 +682,8 @@ As an example, there is a plugin called `redmine_fortune` under the `example` di
 # 🪄 Langfuse integration
 By integrating with Langfuse, you can track the usage of the AI Helper Plugin. This allows you to monitor the cost of LLM queries and improve prompts effectively.
 
+If Langfuse rejects the final trace upload or the upload encounters a connection error, AI Helper logs a warning with the trace ID and still returns the completed chat answer and citations.
+
 
 ![Image](https://github.com/user-attachments/assets/35904911-db39-4da7-baf6-a90fe05d9115)
 
