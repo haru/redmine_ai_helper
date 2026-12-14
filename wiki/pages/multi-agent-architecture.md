@@ -1,8 +1,8 @@
 ---
 title: Multi-Agent Architecture
 type: concept
-sources: [S005, S008, S009, S016, S017, S044]
-updated: 2026-11-21
+sources: [S005, S008, S009, S016, S017, S044, S080]
+updated: 2026-12-14
 ---
 
 # Multi-Agent Architecture
@@ -30,6 +30,8 @@ AiHelperController  →  RedmineAiHelper::Llm  →  LeaderAgent  →  worker age
   [Custom Commands](./custom-commands.md).
 - `Llm` is the entry-point orchestrator: it creates the Langfuse trace and
   coordinates the agents (S005). Every request is traced for observability (S005).
+  A failed Langfuse send does not change the result: the wrapper logs it and
+  stops recording for that entry-method call ([ADR-086](../../docs/adr/086-langfuse-send-failures-do-not-fail-ai-requests.md)) (S080).
 - `LeaderAgent` generates a **JSON-defined goal** (intent + required steps),
   streams a "Planning…" status, then sequences the specialized agents and
   aggregates their results into the final answer (S005). Backstories and

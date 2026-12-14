@@ -1,6 +1,8 @@
 require_relative "../../test_helper"
 
 class ApiHealthReportTest < Redmine::IntegrationTest
+  include RedmineAiHelper::TestSupport::LangfuseSendFailures
+
   fixtures :projects, :users, :members, :member_roles, :roles, :enabled_modules, :trackers
 
   def setup
@@ -72,6 +74,22 @@ class ApiHealthReportTest < Redmine::IntegrationTest
 
     assert_equal "Failed to generate health report", json["error"]
     assert_equal "Missing prompt variables: project_name", json["message"]
+  end
+
+  test "POST /projects/:id/ai_helper/health_report.json creates the report when the Langfuse send fails" do
+    log = enable_langfuse(response: :gone, batch_size: 100)
+    RedmineAiHelper::Tools::ProjectTools.any_instance.stubs(:get_metrics)
+        .returns({ issue_statistics: { total_issues: 0 } })
+    RedmineAiHelper::Agents::ProjectAgent.any_instance.stubs(:think_chat).returns("Report despite Langfuse")
+
+    post "/projects/#{@project.identifier}/ai_helper/health_report.json",
+         headers: { "X-Redmine-API-Key" => @user.api_key }
+
+    assert_response :success, "Expected 200 but got #{response.status}. Body: #{response.body}"
+    assert_equal "Report despite Langfuse", response.parsed_body["health_report"]
+    assert_equal 1, log.errors.size
+  ensure
+    restore_langfuse
   end
 
   test "POST /projects/:id/ai_helper/health_report.json without API key should return 401" do

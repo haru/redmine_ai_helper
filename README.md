@@ -694,6 +694,8 @@ langfuse:
   endpoint: https://us.cloud.langfuse.com # Change this to match your environment
 ```
 
+If sending to Langfuse fails (for example an error response or a timeout), the result of the AI feature is not affected. The failure is written to the plugin log as an error, and nothing more is recorded in Langfuse for that request. The next request tries again.
+
 # 🔒 Running Without External Communication
 
 If you do not want the AI Helper to send anything outside your network, configure it as follows:
