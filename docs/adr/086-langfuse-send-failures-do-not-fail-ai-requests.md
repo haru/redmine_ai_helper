@@ -22,6 +22,10 @@ user receives.
   - `Net::OpenTimeout`, `Net::ReadTimeout`, `Net::WriteTimeout`, `SocketError`,
     `SystemCallError`, `OpenSSL::SSL::SSLError`, `IOError`,
     `Net::ProtocolError`, `JSON::ParserError`, `URI::InvalidURIError`
+  - the errors `Net::HTTP#request` raises while parsing the response, which
+    are not `Net::ProtocolError` subclasses: `Net::HTTPBadResponse` (a status
+    line or chunk that is not HTTP), `Net::HTTPHeaderSyntaxError` and
+    `Zlib::Error` (a corrupt gzip body; the request asks for gzip)
   - the non-2xx error, matched as an exception whose class is exactly
     `RuntimeError` and whose message starts with `"API error: "`
 - The first failure writes one error line with the operation, the trace id and
@@ -41,6 +45,14 @@ in the sent data (`JSON::GeneratorError`) are not rescued and surface as before.
   started by one request can carry events of another; if it fails, the sending
   request logs its own trace id and stops, and the other request's events in
   that batch are lost while it keeps recording.
+- The gem's periodic flush thread (every `flush_interval`, 60 s by default)
+  and its `at_exit` flush send the shared queue outside `record`. The gem
+  rescues a failure of the periodic flush itself and logs it only when
+  `debug` is set, to the gem's logger, so those events are lost with no line
+  in the plugin log and the owning wrapper keeps recording. A failure of the
+  `at_exit` flush raises out of the hook and can make the process (for
+  example the chat channel gateway or a rake task) exit with a non-zero
+  status.
 - The non-2xx match depends on the gem's error message. A gem upgrade that
   changes it makes the error surface again, which the tests detect because they
   fail the send at `Net::HTTP#request` and run the gem's own error path.

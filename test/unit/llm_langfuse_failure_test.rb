@@ -24,51 +24,79 @@ class LlmLangfuseFailureTest < ActiveSupport::TestCase
     "an invalid endpoint" => { response: :success, endpoint: "http://exa mple.com" }
   }.freeze
 
-  # batch_size 1 fails while the processing runs (at the trace creation), 100
-  # only at the final flush.
-  FAILURE_POINTS = { "during the processing" => 1, "at the final flush" => 100 }.freeze
-
-  # Every entry method but #chat: the agent method it calls, what that returns,
-  # whether it streams, and how to call it.
-  ENTRY_METHODS = {
-    issue_summary: [ IssueReadAgent, :issue_summary, "summary", true,
-                     ->(t, stream) { t.llm.issue_summary(issue: Issue.find(1), stream_proc: stream) } ],
-    wiki_summary: [ WikiAgent, :wiki_summary, "summary", true,
-                    ->(t, stream) { t.llm.wiki_summary(wiki_page: WikiPage.find(1), stream_proc: stream) } ],
-    generate_issue_reply: [ IssueReadAgent, :generate_issue_reply, "reply", true,
-                            ->(t, stream) { t.llm.generate_issue_reply(issue: Issue.find(1), instructions: "i", stream_proc: stream) } ],
-    generate_sub_issues: [ IssueReadAgent, :generate_sub_issues_draft, [ "draft" ], false,
-                           ->(t, _) { t.llm.generate_sub_issues(issue: Issue.find(1), instructions: "i") } ],
-    find_similar_issues: [ IssueReadAgent, :find_similar_issues, [ { id: 2 } ], false,
-                           ->(t, _) { t.llm.find_similar_issues(issue: Issue.find(1)) } ],
-    find_similar_issues_by_content: [ IssueReadAgent, :find_similar_issues_by_content, [ { id: 2 } ], false,
-                                      ->(t, _) { t.llm.find_similar_issues_by_content(subject: "s", description: "d", project: Project.find(1)) } ],
-    project_health_report: [ ProjectAgent, :project_health_report, "report", true,
-                             ->(t, stream) { t.llm.project_health_report(project: Project.find(1), stream_proc: stream) } ],
-    compare_health_reports: [ ProjectAgent, :health_report_comparison, "comparison", true,
-                              ->(t, stream) { t.llm.compare_health_reports(old_report: Report.new(1), new_report: Report.new(2), project: Project.find(1), stream_proc: stream) } ],
-    generate_wiki_completion: [ WikiAgent, :generate_wiki_completion, "completion", false,
-                                ->(t, _) { t.llm.generate_wiki_completion(text: "text", project: Project.find(1)) } ],
-    generate_text_completion: [ IssueReadAgent, :generate_text_completion, "completion", false,
-                                ->(t, _) { t.llm.generate_text_completion(text: "text", context_type: "description", project: Project.find(1)) } ],
-    check_typos: [ DocumentationAgent, :check_typos, [ { "original" => "teh", "corrected" => "the" } ], false,
-                   ->(t, _) { t.llm.check_typos(text: "teh", project: Project.find(1)) } ],
-    suggest_assignees_by_instructions: [ IssueReadAgent, :suggest_assignees_by_instructions, { "suggestions" => [ { "user_id" => 2 } ] }, false,
-                                         ->(t, _) { t.llm.suggest_assignees_by_instructions(project: Project.find(1), assignable_users: [], instructions: "i", subject: "s", description: "d") } ],
-    stuff_todo: [ IssueReadAgent, :suggest_stuff_todo, "todo", true,
-                  ->(t, stream) { t.llm.stuff_todo(project: Project.find(1), stream_proc: stream) } ]
+  # Where the send fails, as the batch_size that triggers it, and the operation
+  # named in the log line. Every entry method creates the trace and a span
+  # before it calls the agent and flushes at the end.
+  FAILURE_POINTS = {
+    "at the trace creation" => [ 1, "trace_create" ],
+    "at the span creation" => [ 2, "span_create" ],
+    "at the final flush" => [ 100, "flush" ]
   }.freeze
 
-  attr_reader :llm
+  # An Llm entry method other than #chat: the agent method it calls, what that
+  # returns, whether it streams, and how to call it. +call+ runs in the test
+  # instance with the stream proc as its argument.
+  EntryMethod = Struct.new(:agent, :agent_method, :value, :streams, :call, keyword_init: true)
+
+  ENTRY_METHODS = {
+    issue_summary: EntryMethod.new(
+      agent: IssueReadAgent, agent_method: :issue_summary, value: "summary", streams: true,
+      call: ->(stream) { @llm.issue_summary(issue: Issue.find(1), stream_proc: stream) }
+    ),
+    wiki_summary: EntryMethod.new(
+      agent: WikiAgent, agent_method: :wiki_summary, value: "summary", streams: true,
+      call: ->(stream) { @llm.wiki_summary(wiki_page: WikiPage.find(1), stream_proc: stream) }
+    ),
+    generate_issue_reply: EntryMethod.new(
+      agent: IssueReadAgent, agent_method: :generate_issue_reply, value: "reply", streams: true,
+      call: ->(stream) { @llm.generate_issue_reply(issue: Issue.find(1), instructions: "i", stream_proc: stream) }
+    ),
+    generate_sub_issues: EntryMethod.new(
+      agent: IssueReadAgent, agent_method: :generate_sub_issues_draft, value: [ "draft" ], streams: false,
+      call: ->(_stream) { @llm.generate_sub_issues(issue: Issue.find(1), instructions: "i") }
+    ),
+    find_similar_issues: EntryMethod.new(
+      agent: IssueReadAgent, agent_method: :find_similar_issues, value: [ { id: 2 } ], streams: false,
+      call: ->(_stream) { @llm.find_similar_issues(issue: Issue.find(1)) }
+    ),
+    find_similar_issues_by_content: EntryMethod.new(
+      agent: IssueReadAgent, agent_method: :find_similar_issues_by_content, value: [ { id: 2 } ], streams: false,
+      call: ->(_stream) { @llm.find_similar_issues_by_content(subject: "s", description: "d", project: Project.find(1)) }
+    ),
+    project_health_report: EntryMethod.new(
+      agent: ProjectAgent, agent_method: :project_health_report, value: "report", streams: true,
+      call: ->(stream) { @llm.project_health_report(project: Project.find(1), stream_proc: stream) }
+    ),
+    compare_health_reports: EntryMethod.new(
+      agent: ProjectAgent, agent_method: :health_report_comparison, value: "comparison", streams: true,
+      call: ->(stream) { @llm.compare_health_reports(old_report: Report.new(1), new_report: Report.new(2), project: Project.find(1), stream_proc: stream) }
+    ),
+    generate_wiki_completion: EntryMethod.new(
+      agent: WikiAgent, agent_method: :generate_wiki_completion, value: "completion", streams: false,
+      call: ->(_stream) { @llm.generate_wiki_completion(text: "text", project: Project.find(1)) }
+    ),
+    generate_text_completion: EntryMethod.new(
+      agent: IssueReadAgent, agent_method: :generate_text_completion, value: "completion", streams: false,
+      call: ->(_stream) { @llm.generate_text_completion(text: "text", context_type: "description", project: Project.find(1)) }
+    ),
+    check_typos: EntryMethod.new(
+      agent: DocumentationAgent, agent_method: :check_typos, value: [ { "original" => "teh", "corrected" => "the" } ], streams: false,
+      call: ->(_stream) { @llm.check_typos(text: "teh", project: Project.find(1)) }
+    ),
+    suggest_assignees_by_instructions: EntryMethod.new(
+      agent: IssueReadAgent, agent_method: :suggest_assignees_by_instructions, value: { "suggestions" => [ { "user_id" => 2 } ] }, streams: false,
+      call: ->(_stream) { @llm.suggest_assignees_by_instructions(project: Project.find(1), assignable_users: [], instructions: "i", subject: "s", description: "d") }
+    ),
+    stuff_todo: EntryMethod.new(
+      agent: IssueReadAgent, agent_method: :suggest_stuff_todo, value: "todo", streams: true,
+      call: ->(stream) { @llm.stuff_todo(project: Project.find(1), stream_proc: stream) }
+    )
+  }.freeze
 
   setup do
     @llm = RedmineAiHelper::Llm.new
     @project = Project.find(1)
     @log = enable_langfuse(response: :success)
-  end
-
-  teardown do
-    restore_langfuse
   end
 
   context "#chat" do
@@ -85,15 +113,15 @@ class LlmLangfuseFailureTest < ActiveSupport::TestCase
       assert_empty @log.errors
     end
 
-    # batch_size 1 fails the trace creation, 2 the span creation, 100 the flush.
-    { "410" => :gone, "a connect timeout" => Net::OpenTimeout }.each do |label, response|
-      { 1 => "trace_create", 2 => "span_create", 100 => "flush" }.each do |batch_size, operation|
-        should "keep the answer and the citations with #{label} at #{operation}" do
-          @log = enable_langfuse(response: response, batch_size: batch_size)
+    FAILURES.each do |label, failure|
+      FAILURE_POINTS.each do |point, (batch_size, operation)|
+        should "keep the answer and the citations with #{label} #{point}" do
+          @log = enable_langfuse(batch_size: batch_size, **failure)
 
           assert_chat_answer
 
-          assert_equal 1, langfuse_requests.size
+          # An invalid endpoint fails before the request is made.
+          assert_equal failure.key?(:endpoint) ? 0 : 1, langfuse_requests.size
           assert_equal 1, @log.errors.size
           assert_includes @log.errors.first, "Langfuse #{operation} failed"
         end
@@ -101,25 +129,27 @@ class LlmLangfuseFailureTest < ActiveSupport::TestCase
     end
   end
 
-  ENTRY_METHODS.each do |name, (agent, agent_method, value, streams, call)|
+  ENTRY_METHODS.each do |name, entry|
     context "##{name}" do
       setup do
-        stubbed = agent.any_instance.stubs(agent_method)
-        stubbed = stubbed.with { |**options| options.fetch(:stream_proc).call("chunk") || true } if streams
-        stubbed.returns(value)
+        stubbed = entry.agent.any_instance.stubs(entry.agent_method)
+        # The matcher block streams one chunk, as the agent would, and matches.
+        stubbed = stubbed.with { |**options| options.fetch(:stream_proc).call("chunk") || true } if entry.streams
+        stubbed.returns(entry.value)
       end
 
       FAILURES.each do |label, failure|
-        FAILURE_POINTS.each do |point, batch_size|
+        FAILURE_POINTS.each do |point, (batch_size, operation)|
           should "give the same result with #{label} #{point}" do
-            expected = run_entry_method(call)
-            assert_equal [ value, streams ? [ "chunk" ] : [] ], expected
+            expected = run_entry_method(entry.call)
+            assert_equal [ entry.value, entry.streams ? [ "chunk" ] : [] ], expected
             assert_empty @log.errors
 
             @log = enable_langfuse(batch_size: batch_size, **failure)
 
-            assert_equal expected, run_entry_method(call)
+            assert_equal expected, run_entry_method(entry.call)
             assert_equal 1, @log.errors.size
+            assert_includes @log.errors.first, "Langfuse #{operation} failed"
           end
         end
       end
@@ -183,7 +213,7 @@ class LlmLangfuseFailureTest < ActiveSupport::TestCase
   # @return [Array] the return value of the entry method and the streamed chunks
   def run_entry_method(call)
     chunks = []
-    [ call.call(self, ->(chunk) { chunks << chunk }), chunks ]
+    [ instance_exec(->(chunk) { chunks << chunk }, &call), chunks ]
   end
 
   def assert_chat_answer

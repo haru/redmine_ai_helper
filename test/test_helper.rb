@@ -401,6 +401,12 @@ module RedmineAiHelper
       # through LangfuseWrapper#initialize.
       LANGFUSE_CONFIG_FIELDS = %i[public_key secret_key host debug batch_size].freeze
 
+      # Registers #restore_langfuse as a teardown of the including test case.
+      # @param base [Class] the test case class
+      def self.included(base)
+        base.teardown(:restore_langfuse)
+      end
+
       # Stands in for the plugin logger of LangfuseWrapper and keeps the error lines.
       class ErrorLog
         attr_reader :errors
@@ -412,25 +418,21 @@ module RedmineAiHelper
         def error(message)
           errors << message
         end
-
-        def debug(*); end
-
-        def info(*); end
-
-        def warn(*); end
       end
 
       # The requests the Langfuse client sent since the last stub_langfuse_http.
       attr_reader :langfuse_requests
 
       # Configures Langfuse, turns the wrapper on (it is off in the test
-      # environment) and stubs the HTTP request of the client.
+      # environment), stops the client's periodic flush thread (it would drain
+      # the queue at any moment) and stubs the HTTP request of the client.
       # @param response [Symbol, String, Exception, Class] see #stub_langfuse_http
       # @param batch_size [Integer] the number of queued events that triggers a send
       # @param endpoint [String] the configured Langfuse endpoint
       # @return [ErrorLog] receives the wrapper's error lines
       def enable_langfuse(response: :gone, batch_size: 1, endpoint: "http://langfuse.test")
         @saved_langfuse_config ||= LANGFUSE_CONFIG_FIELDS.index_with { |field| Langfuse.configuration.public_send(field) }
+        Langfuse::Client.instance.flush_thread&.kill&.join
         Langfuse::Client.instance.events.clear
         RedmineAiHelper::Util::ConfigFile.stubs(:load_config).returns(
           { langfuse: { public_key: "pk-test", secret_key: "sk-test", endpoint: endpoint } }
@@ -457,13 +459,17 @@ module RedmineAiHelper
         when :gone then expectation.returns(Net::HTTPGone.new("1.1", "410", "Gone"))
         when :success then expectation.returns(langfuse_ok_response("{}"))
         when String then expectation.returns(langfuse_ok_response(response))
-        when Exception, Class then expectation.raises(response)
+        when Exception then expectation.raises(response)
+        when Class
+          raise ArgumentError, "not an exception class: #{response}" unless response <= Exception
+
+          expectation.raises(response)
         else raise ArgumentError, "unknown Langfuse response: #{response.inspect}"
         end
       end
 
-      # Restores the Langfuse configuration and drops the queued events. Call it
-      # from teardown.
+      # Restores the Langfuse configuration and drops the queued events. Runs as
+      # a teardown of every including test case (see .included).
       def restore_langfuse
         return unless @saved_langfuse_config
 

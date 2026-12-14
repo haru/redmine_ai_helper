@@ -439,10 +439,6 @@ class AiHelperControllerTest < ActionController::TestCase
         @log = enable_langfuse(response: :gone, batch_size: 100)
       end
 
-      teardown do
-        restore_langfuse
-      end
-
       should "save the chat answer with its citations from #call_llm" do
         citations = [ citation("https://example.com/a", "Page A") ]
         RedmineAiHelper::Agents::LeaderAgent.any_instance.stubs(:perform_user_request).returns("The answer")

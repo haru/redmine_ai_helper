@@ -88,8 +88,6 @@ class ApiHealthReportTest < Redmine::IntegrationTest
     assert_response :success, "Expected 200 but got #{response.status}. Body: #{response.body}"
     assert_equal "Report despite Langfuse", response.parsed_body["health_report"]
     assert_equal 1, log.errors.size
-  ensure
-    restore_langfuse
   end
 
   test "POST /projects/:id/ai_helper/health_report.json without API key should return 401" do

@@ -244,10 +244,6 @@ class LangfuseCallbackTest < ActiveSupport::TestCase
       create_agent_with_langfuse(@wrapper).send(:setup_langfuse_callbacks, @chat)
     end
 
-    teardown do
-      restore_langfuse
-    end
-
     # batch_size 1 fails the generation creation, 2 the generation update.
     { "generation_create" => 1, "generation_update" => 2 }.each do |operation, batch_size|
       should "not raise out of after_message when the #{operation} send fails, and stop sending" do

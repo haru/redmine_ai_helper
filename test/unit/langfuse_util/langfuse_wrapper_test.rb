@@ -184,10 +184,6 @@ class LangfuseWrapperSendFailureTest < ActiveSupport::TestCase
     @log = enable_langfuse(response: :success, batch_size: 100)
   end
 
-  teardown do
-    restore_langfuse
-  end
-
   # Builds a wrapper while sends are only queued.
   def new_wrapper
     Wrapper.new(input: "test input")
@@ -204,13 +200,10 @@ class LangfuseWrapperSendFailureTest < ActiveSupport::TestCase
     span.create_generation(name: "chat", messages: [ { role: "user", content: "q" } ], model: "test_model")
   end
 
-  def expected_line(operation, wrapper, error = "RuntimeError: API error: 410 Gone")
-    trace_id = wrapper.instance_variable_get(:@trace)&.id || "unavailable (trace creation failed)"
-    "Langfuse #{operation} failed; recording stopped for this request (trace_id=#{trace_id}): #{error}"
-  end
-
   def assert_one_line(operation, wrapper, error = "RuntimeError: API error: 410 Gone")
-    assert_equal [ expected_line(operation, wrapper, error) ], @log.errors
+    trace_id = wrapper.instance_variable_get(:@trace)&.id || "unavailable (trace creation failed)"
+    expected = "Langfuse #{operation} failed; recording stopped for this request (trace_id=#{trace_id}): #{error}"
+    assert_equal [ expected ], @log.errors
   end
 
   context "record" do
@@ -230,6 +223,10 @@ class LangfuseWrapperSendFailureTest < ActiveSupport::TestCase
 
       assert_not ran
       assert_one_line :flush, @wrapper
+    end
+
+    should "document exactly these operations" do
+      assert_equal OPERATIONS, Wrapper::OPERATIONS
     end
 
     should "accept every documented operation" do
@@ -352,7 +349,10 @@ class LangfuseWrapperSendFailureTest < ActiveSupport::TestCase
       "Errno::ECONNREFUSED" => [ Errno::ECONNREFUSED, "Errno::ECONNREFUSED" ],
       "OpenSSL::SSL::SSLError" => [ OpenSSL::SSL::SSLError, "OpenSSL::SSL::SSLError" ],
       "IOError" => [ IOError, "IOError" ],
-      "Net::ProtocolError" => [ Net::ProtocolError, "Net::ProtocolError" ]
+      "Net::ProtocolError" => [ Net::ProtocolError, "Net::ProtocolError" ],
+      "Net::HTTPBadResponse" => [ Net::HTTPBadResponse.new("wrong status line"), "Net::HTTPBadResponse" ],
+      "Net::HTTPHeaderSyntaxError" => [ Net::HTTPHeaderSyntaxError.new("wrong header line format"), "Net::HTTPHeaderSyntaxError" ],
+      "Zlib::DataError" => [ Zlib::DataError.new("incorrect header check"), "Zlib::DataError" ]
     }.each do |label, (response, class_name)|
       should "rescue #{label}" do
         wrapper = new_wrapper
@@ -390,6 +390,20 @@ class LangfuseWrapperSendFailureTest < ActiveSupport::TestCase
 
     assert_equal 2, langfuse_requests.size
     assert_equal 1, @log.errors.size
+  end
+
+  context "test helper" do
+    should "stop the periodic flush thread of the client" do
+      assert_not Langfuse::Client.instance.flush_thread.alive?
+    end
+
+    should "raise ArgumentError for an unknown response" do
+      assert_raise(ArgumentError) { stub_langfuse_http(:unknown) }
+    end
+
+    should "raise ArgumentError for a class that is not an exception" do
+      assert_raise(ArgumentError) { stub_langfuse_http(String) }
+    end
   end
 
   context "owner" do

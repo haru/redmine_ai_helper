@@ -243,3 +243,8 @@ A concrete, checkable rule to apply when generating future code.
 | [CRF-157](./157-adr-and-comments-diverged-from-code-and-research.md) | ADR-085, research, YARD and wiki text diverged from the code and from research.md | doc-comment | Local AI review | Not yet |
 | [CRF-158](./158-spent-time-omission-written-four-ways-and-test-setup-duplicated.md) | The spent-time omission and the member-login test setup were written several different ways | readability | Local AI review | Not yet |
 | [CRF-159](./159-journal-count-test-missed-role-hidden-custom-field-changes.md) | Journal-count test covered private notes but not role-hidden custom-field changes | test-gap | GitHub Copilot | Not yet |
+| [CRF-160](./160-send-failures-missed-response-parsing-errors.md) | SEND_FAILURES missed the response-parsing errors of Net::HTTP | error-handling | Local AI review | AGENTS.md |
+| [CRF-161](./161-tests-raced-the-gems-periodic-flush-thread.md) | Send-failure tests could race the Langfuse gem's periodic flush thread | test-gap | Local AI review | Not yet |
+| [CRF-162](./162-failure-matrix-did-not-match-requirement-or-label.md) | The failure matrix skipped FR-009 kinds for #chat and its label overstated where sends failed | test-gap | Local AI review | Not yet |
+| [CRF-163](./163-langfuse-failure-docs-overstated-scope.md) | README, ADR and comments overstated what the Langfuse send-failure handling covers | doc-comment | Local AI review | AGENTS.md |
+| [CRF-164](./164-langfuse-test-helper-manual-teardown-and-lax-input.md) | The Langfuse test helper needed manual teardown in every caller and accepted any class | readability | Local AI review | AGENTS.md |

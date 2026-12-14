@@ -282,8 +282,6 @@ class AiHelperControllerWikiTest < Redmine::ControllerTest
     assert_response :success
     assert_equal "Summary despite Langfuse", AiHelperSummaryCache.wiki_cache(wiki_page_id: @wiki_page.id)&.content
     assert_equal 1, log.errors.size
-  ensure
-    restore_langfuse
   end
 
   test "suggest_wiki_completion should return the suggestion when the Langfuse send fails" do
@@ -298,7 +296,5 @@ class AiHelperControllerWikiTest < Redmine::ControllerTest
     assert_response :success
     assert_equal "Completion despite Langfuse", response.parsed_body["suggestion"]
     assert_equal 1, log.errors.size
-  ensure
-    restore_langfuse
   end
 end

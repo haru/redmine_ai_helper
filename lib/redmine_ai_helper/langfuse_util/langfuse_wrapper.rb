@@ -4,6 +4,7 @@ require "net/http"
 require "openssl"
 require "socket"
 require "uri"
+require "zlib"
 require "redmine_ai_helper/logger"
 require "redmine_ai_helper/util/config_file"
 
@@ -12,25 +13,30 @@ module RedmineAiHelper
   module LangfuseUtil
     # Wrapper for Langfuse.
     #
-    # One instance covers one AI processing. A failure to send to Langfuse is
-    # logged and stops recording for that instance, so it never changes the
-    # result of the AI processing (see #record and ADR-086).
+    # One instance covers one AI processing. A send failure (SEND_FAILURES or
+    # the gem's non-2xx error) is logged and stops recording for that
+    # instance, so it does not change the result of the AI processing (see
+    # #record and ADR-086). Other errors of the gem call still propagate.
     class LangfuseWrapper
       include RedmineAiHelper::Logger
 
       # Exceptions of the gem's synchronous send that count as a send failure,
-      # besides its non-2xx error (see API_ERROR_PREFIX).
+      # besides its non-2xx error (see API_ERROR_PREFIX). Net::HTTPBadResponse,
+      # Net::HTTPHeaderSyntaxError and Zlib::Error come from Net::HTTP parsing
+      # the response and are not Net::ProtocolError subclasses.
       SEND_FAILURES = [
         Net::OpenTimeout, Net::ReadTimeout, Net::WriteTimeout,
         SocketError, SystemCallError, OpenSSL::SSL::SSLError, IOError,
-        Net::ProtocolError, JSON::ParserError, URI::InvalidURIError
+        Net::ProtocolError, Net::HTTPBadResponse, Net::HTTPHeaderSyntaxError,
+        Zlib::Error, JSON::ParserError, URI::InvalidURIError
       ].freeze
 
       # Message prefix of the bare RuntimeError Langfuse::ApiClient#ingest
-      # raises for a non-2xx response.
+      # raises for a non-2xx response (checked against langfuse 0.1.1; check it
+      # again when the gem is upgraded).
       API_ERROR_PREFIX = "API error: "
 
-      # The gem calls #record accepts.
+      # The gem calls that #record accepts; each is named in the failure log line.
       OPERATIONS = %i[
         trace_create trace_update span_create span_update
         generation_create generation_update flush
@@ -68,11 +74,13 @@ module RedmineAiHelper
       # Runs one Langfuse gem call. Any of them can send the queued events, so
       # each goes through here. After the first send failure no further block is
       # run. Internal to LangfuseUtil: the span and generation wrappers use it.
+      # @api private
       # @param operation [Symbol] one of OPERATIONS, named in the log line
       # @yield the gem call, and nothing else
       # @return [Object, nil] the block's value; nil after a send failure
       # @raise [ArgumentError] when operation is not one of OPERATIONS
       # @raise [StandardError] whatever the block raises that is not a send failure
+      # @raise [LocalJumpError] when no block is given while still recording
       def record(operation)
         raise ArgumentError, "unknown Langfuse operation: #{operation.inspect}" unless OPERATIONS.include?(operation)
         return if @failed
@@ -81,7 +89,8 @@ module RedmineAiHelper
       rescue *SEND_FAILURES => e
         stop_recording(operation, e)
       rescue RuntimeError => e
-        # The exact class: FrozenError and other subclasses are program errors.
+        # Only the gem's non-2xx error, matched by exact class and prefix;
+        # subclasses such as FrozenError or Timeout::Error are not it.
         raise unless e.instance_of?(RuntimeError) && e.message.start_with?(API_ERROR_PREFIX)
 
         stop_recording(operation, e)
@@ -96,7 +105,7 @@ module RedmineAiHelper
       end
 
       # Returns the current span.
-      # @return [Span] The current span.
+      # @return [SpanWrapper, nil] The current span, or nil when no span is open.
       def current_span
         spans.last
       end
@@ -121,6 +130,9 @@ module RedmineAiHelper
         return unless enabled?
         return unless current_span
         current_span.finish(output: output)
+        # After a send failure the stack is frozen: create_span pushes nothing,
+        # so popping here would remove a parent span whose create_span was
+        # pushed, not the one this call pairs with.
         spans.pop unless @failed
       end
 
@@ -154,7 +166,7 @@ module RedmineAiHelper
       # @return [nil]
       def stop_recording(operation, error)
         @failed = true
-        trace_id = @trace ? @trace.id : "unavailable (trace creation failed)"
+        trace_id = @trace&.id || "unavailable (trace creation failed)"
         ai_helper_logger.error "Langfuse #{operation} failed; recording stopped for this request " \
                                "(trace_id=#{trace_id}): #{error.class}: #{error.message}"
         nil

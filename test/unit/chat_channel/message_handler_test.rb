@@ -1300,10 +1300,6 @@ class ChatChannelMessageHandlerTest < ActiveSupport::TestCase
       RedmineAiHelper::Agents::LeaderAgent.any_instance.stubs(:perform_user_request).returns("the answer")
     end
 
-    teardown do
-      restore_langfuse
-    end
-
     should "reply to the thread with the answer and no error text" do
       @handler.handle(incoming)
 
