@@ -31,7 +31,7 @@ AiHelperController  →  RedmineAiHelper::Llm  →  LeaderAgent  →  worker age
 - `Llm` is the entry-point orchestrator: it creates the Langfuse trace and
   coordinates the agents (S005). Every request is traced for observability (S005).
   A failed Langfuse send does not change the result: the wrapper logs it and
-  stops recording for that entry-method call ([ADR-086](../../docs/adr/086-langfuse-send-failures-do-not-fail-ai-requests.md)) (S080).
+  stops recording for that entry-method call ([Langfuse Send Failures](./langfuse-send-failures.md)) (S080).
 - `LeaderAgent` generates a **JSON-defined goal** (intent + required steps),
   streams a "Planning…" status, then sequences the specialized agents and
   aggregates their results into the final answer (S005). Backstories and

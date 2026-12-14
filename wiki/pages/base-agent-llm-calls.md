@@ -78,7 +78,7 @@ messages, with token counts read from `message.tokens` (S042); `promptTokens` in
 
 Recording a generation can send to Langfuse synchronously. A send failure is
 logged and stops recording for that request without raising into the LLM call;
-`create_generation` then returns nil (S080).
+`create_generation` then returns nil ([Langfuse Send Failures](./langfuse-send-failures.md), S080).
 
 ## Related
 

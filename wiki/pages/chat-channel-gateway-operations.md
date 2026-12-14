@@ -1,8 +1,8 @@
 ---
 title: Chat Channel Gateway Operations
 type: component
-sources: [S002, S019, S046]
-updated: 2026-11-21
+sources: [S002, S019, S046, S080]
+updated: 2026-12-14
 ---
 
 # Chat Channel Gateway Operations
@@ -48,4 +48,5 @@ methods gated by `supports_progress?` (S046). See
 
 ## Related
 
+- [Langfuse Send Failures](./langfuse-send-failures.md) — a failing `at_exit` flush can make the gateway exit non-zero (S080).
 - [Chat Channel Gateway Architecture](./chat-channel-gateway-architecture.md) — the main page.
