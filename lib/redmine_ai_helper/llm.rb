@@ -52,8 +52,8 @@ module RedmineAiHelper
       rescue => e
         ai_helper_logger.error "error: #{e.full_message}"
         answer = e.message
-        # Also reached after citations were assigned (e.g. the Langfuse flush failed);
-        # the error text must not carry the sources of the lost answer.
+        # An error raised after citations were assigned reaches here too; the
+        # error text must not carry the sources of the lost answer.
         citations = []
       end
       ai_helper_logger.info "answer: #{answer}"

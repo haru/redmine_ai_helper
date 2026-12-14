@@ -1,8 +1,8 @@
 ---
 title: BaseAgent LLM Calls
 type: component
-sources: [S003, S005, S009, S021, S042, S043]
-updated: 2026-10-11
+sources: [S003, S005, S009, S021, S042, S043, S080]
+updated: 2026-12-14
 ---
 
 # BaseAgent LLM Calls
@@ -75,6 +75,10 @@ sharing conversation history at once, with no good design yet (S003).
 Langfuse generations are recorded from `after_message`, filtered to assistant
 messages, with token counts read from `message.tokens` (S042); `promptTokens` includes cache read/write tokens (S043). `system_prompt` now returns an `Instructions(fixed, variable)` value — see [Prompt Caching](./prompt-caching.md) (S043). See
 [RubyLLM 2.1 Migration](./ruby-llm-2-1-migration.md).
+
+Recording a generation can send to Langfuse synchronously. A send failure is
+logged and stops recording for that request without raising into the LLM call;
+`create_generation` then returns nil ([Langfuse Send Failures](./langfuse-send-failures.md), S080).
 
 ## Related
 

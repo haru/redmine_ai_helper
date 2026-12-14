@@ -4,6 +4,7 @@ require File.expand_path("../../../test_helper", __FILE__)
 
 class ChatChannelMessageHandlerTest < ActiveSupport::TestCase
   include FactoryBot::Syntax::Methods
+  include RedmineAiHelper::TestSupport::LangfuseSendFailures
 
   fixtures :projects, :users, :enabled_modules
 
@@ -1290,6 +1291,20 @@ class ChatChannelMessageHandlerTest < ActiveSupport::TestCase
           assert_equal "final answer", stored_answer("discord", "CH1:T1")
         end
       end
+    end
+  end
+
+  context "with a failing Langfuse send" do
+    setup do
+      @log = enable_langfuse(response: :gone, batch_size: 100)
+      RedmineAiHelper::Agents::LeaderAgent.any_instance.stubs(:perform_user_request).returns("the answer")
+    end
+
+    should "reply to the thread with the answer and no error text" do
+      @handler.handle(incoming)
+
+      assert_equal [ "the answer" ], @adapter.sent_messages.pluck(:text)
+      assert_equal 1, @log.errors.size
     end
   end
 
