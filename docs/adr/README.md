@@ -139,3 +139,4 @@ Briefly describe alternatives that were rejected and why.
 | [084](./084-let-openai-compatible-profiles-choose-api-protocol.md) | Let OpenAI-compatible profiles choose the API protocol | Accepted |
 | [085](./085-ai-helper-data-follows-redmine-field-visibility.md) | AI Helper data follows Redmine's field-level visibility for the viewer | Accepted |
 | [086](./086-langfuse-send-failures-do-not-fail-ai-requests.md) | Langfuse send failures do not fail AI requests | Accepted |
+| [087](./087-e2e-redmine-isolation.md) | Isolate the Playwright E2E Redmine from the developer's Redmine | Accepted |

@@ -52,6 +52,7 @@ page files, not here.
 - [Redmine 6 Fallbacks for Open Color Variables](./pages/redmine-6-open-color-fallbacks.md) — ADR-072: why the popup/Apply button went transparent on Redmine 6, the mandatory `var(--oc-*, fallback)` rule, and its test.
 - [Activity event_url as a Path](./pages/activity-event-url-path.md) — ADR-082: why `list_project_activities` returns `event_url` as a path string, the routing-error message and `acts_as_event` gotchas, how to test an undefined binary column, rejected alternatives.
 - [Langfuse Send Failures](./pages/langfuse-send-failures.md) — ADR-086: why a failed send no longer replaces the AI result, the rescued exception list, what stays outside the guard (flush thread, `at_exit`), test gotcha, rejected alternatives.
+- [E2E Redmine Isolation](./pages/e2e-redmine-isolation.md) — ADR-087: why the Playwright E2E Redmine runs in `development` with every write moved into `e2e/.run/`, puma lifecycle, rejected alternatives, and the unisolated `config/ai_helper/` gotcha.
 
 ## component
 - [Chat Channel Gateway Architecture](./pages/chat-channel-gateway-architecture.md) — core + adapters structure, capability declaration, and gateway operational model.
@@ -96,6 +97,7 @@ page files, not here.
 - [Version Write Tools](./pages/version-write-tools.md) — feature 068: `create_version`/`update_version`/`delete_version`, `capable_version_props`, permissions on the version's own project, delete rules, update semantics.
 - [Project Management Tools](./pages/project-management-tools.md) — feature 084: project/module/tracker/member/category tools, where they reject instead of dropping, `ai_helper` on creation, extended `project_members`.
 - [Time Entry Listing](./pages/time-entry-listing.md) — feature 090: `list_time_entries` selection rules, result limit and totals, and closed projects (ADR-075).
+- [E2E Test Execution Model](./pages/e2e-test-execution-model.md) — serial provider order, env-var selection, `Provider#complete` call recording with Base/Think assertions, and how E2E stays out of Vitest/ESLint.
 
 ## reference
 - [Chat History APIs](./pages/chat-history-apis.md) — Slack/Discord message-retrieval APIs, scopes, display-name resolution, exclusion rules.

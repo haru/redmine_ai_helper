@@ -248,3 +248,6 @@ A concrete, checkable rule to apply when generating future code.
 | [CRF-162](./162-failure-matrix-did-not-match-requirement-or-label.md) | The failure matrix skipped FR-009 kinds for #chat and its label overstated where sends failed | test-gap | Local AI review | Not yet |
 | [CRF-163](./163-langfuse-failure-docs-overstated-scope.md) | README, ADR and comments overstated what the Langfuse send-failure handling covers | doc-comment | Local AI review | AGENTS.md |
 | [CRF-164](./164-langfuse-test-helper-manual-teardown-and-lax-input.md) | The Langfuse test helper needed manual teardown in every caller and accepted any class | readability | Local AI review | AGENTS.md |
+| [CRF-165](./165-e2e-setup-and-teardown-hid-causes.md) | E2E setup was not repeatable and its teardown and reporters hid or replaced the real error | error-handling | Local AI review | Not yet |
+| [CRF-166](./166-e2e-assertions-could-pass-vacuously.md) | E2E assertions and recorder checks could pass without the behaviour they claim to verify | test-gap | Local AI review | Not yet |
+| [CRF-167](./167-e2e-docs-and-comments-overstated.md) | E2E docs and comments claimed more isolation and coverage than the code gives | doc-comment | Local AI review | Not yet |
