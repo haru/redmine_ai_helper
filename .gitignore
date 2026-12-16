@@ -92,3 +92,8 @@ Gemfile.local
 .rubocop_todo.yml
 .opencode/package-lock.json
 CLAUDE.local.md
+
+# E2E (Playwright) runtime and output
+e2e/.run/
+e2e/test-results/
+e2e/playwright-report/

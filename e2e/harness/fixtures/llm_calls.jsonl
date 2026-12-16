@@ -1,0 +1,2 @@
+{"provider":"openai","model":"gpt-base","status":"ok"}
+{"provider":"anthropic","model":"claude-think","status":"error"}

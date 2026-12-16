@@ -54,6 +54,19 @@ a ratchet: it only ever increases, tracked toward 90%. See
 [docs/javascript_quality_tooling.md](docs/javascript_quality_tooling.md) and
 [ADR-023](docs/adr/023-javascript-coverage-ratchet-policy.md).
 
+Playwright E2E tests (local only, real LLM API calls, see
+[docs/e2e_testing.md](docs/e2e_testing.md) and ADR-087) run from the **plugin
+directory** and are not part of `npm test`, `npm run lint` or the regression
+check:
+
+```bash
+npm run e2e                  # harness tests, then the selected provider x feature scenarios
+npm run e2e:harness          # unit tests of e2e/lib/* only (no server, no LLM)
+npm run e2e:harness:ruby     # Ruby test of the LLM call recorder (no server, no LLM)
+npm run e2e:lint             # ESLint over e2e/ (npm run lint ignores e2e/)
+E2E_PROVIDER=openai E2E_FEATURE=4 npm run e2e   # run one scenario while developing
+```
+
 ## Specification & Design Reference
 - **Design docs in `specs/` are AUTHORITATIVE and MANDATORY** — never deviate without explicit user approval
 - For existing feature specifications and architectural decisions, consult `wiki/INDEX.md`

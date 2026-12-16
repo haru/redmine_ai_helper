@@ -9,10 +9,15 @@
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "test": "vitest run",
-    "test:coverage": "vitest run --coverage"
+    "test:coverage": "vitest run --coverage",
+    "e2e": "npm run e2e:harness && npm run e2e:harness:ruby && playwright test -c e2e/playwright.config.js",
+    "e2e:harness": "playwright test -c e2e/harness.config.js",
+    "e2e:harness:ruby": "cd ../.. && bundle exec ruby plugins/redmine_ai_helper/e2e/harness/llm_call_recorder_test.rb",
+    "e2e:lint": "eslint -c e2e/eslint.config.js e2e/"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "1.65.2",
     "@vitest/coverage-v8": "^5.0.0",
     "eslint": "^10.9.0",
     "eslint-plugin-jsdoc": "^65.0.0",

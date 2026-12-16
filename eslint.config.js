@@ -343,6 +343,8 @@ export default [
       "app/views/**",
       "public/**",
       ".yardoc/**",
+      // E2E code is linted by e2e/eslint.config.js (npm run e2e:lint)
+      "e2e/**",
     ],
   },
 ];
