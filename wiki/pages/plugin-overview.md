@@ -1,8 +1,8 @@
 ---
 title: Plugin Overview
 type: concept
-sources: [S002, S003, S005, S013, S014, S033, S036, S042, S043, S044, S074]
-updated: 2026-12-10
+sources: [S002, S003, S005, S013, S014, S033, S036, S042, S043, S044, S074, S081]
+updated: 2026-12-16
 ---
 
 # Plugin Overview
@@ -63,6 +63,9 @@ over RubyLLM (S002, S005). This page is the hub linking the wiki's topic pages.
 
 - **[Finding Row-Order Dependent Tests](./row-order-dependent-tests.md)** — how
   to expose tests that rely on unordered query results (S074).
+- **[E2E Redmine Isolation](./e2e-redmine-isolation.md)** and
+  **[E2E Test Execution Model](./e2e-test-execution-model.md)** — the local
+  Playwright suite against real LLM providers (S081).
 
 ## Caveat
 
