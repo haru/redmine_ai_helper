@@ -1,17 +1,19 @@
 <!--
 SYNC IMPACT REPORT
 =================
-Version change: 1.4.0 → 1.4.1
+Version change: 1.4.1 → 1.5.0
 Modified principles:
-  - II. Design Document Authority: the secondary authority for runtime development
-      guidance is now `AGENTS.md` (CLAUDE.md files were consolidated into
-      AGENTS.md).
-  - Governance: runtime development guidance reference changed from
-      `CLAUDE.md` to `AGENTS.md`.
+  - I. Test-First Development: added the Playwright E2E requirement for
+      features that change what a user sees or does in the browser.
 Added sections: N/A
 Removed sections: N/A
+Modified sections:
+  - Development Workflow: new step 8 (run the affected E2E scenarios);
+      later steps renumbered.
+  - Code Standards: new "E2E testing" row.
 Templates requiring updates:
-  - .specify/templates/plan-template.md  ✅ No change needed.
+  - .specify/templates/plan-template.md  ✅ No change needed (Constitution Check
+      reads this file at runtime).
   - .specify/templates/spec-template.md  ✅ No change needed.
   - .specify/templates/tasks-template.md ✅ No change needed.
 Deferred TODOs: None.
@@ -33,10 +35,21 @@ Red → Green → Refactor in strict order:
 - Test files MUST be located in `test/unit/` (models, agents, tools),
   `test/functional/` (controllers), or `test/integration/` (API-level tests).
 - Use `test/model_factory.rb` for test fixtures; avoid raw ActiveRecord creation.
+- A feature that adds or changes an AI feature a user operates in the browser
+  (chat, issue/wiki/health-report screens, model profile settings, and the like)
+  MUST add or update its Playwright E2E scenario under `e2e/` in the same
+  change, and MUST run the affected scenarios (`E2E_FEATURE=<n>`, at least one
+  provider) before review. The E2E suite is local-only: it calls real LLM APIs,
+  so it is not part of `npm test`, the coverage figure or
+  `.devcontainer/regression-check.sh` (see `docs/e2e_testing.md`, ADR-087).
+  When no provider API key is available, the author MUST say so in the PR
+  instead of skipping silently.
 
 **Rationale**: Untested code is a liability in a plugin that interacts with
 external AI APIs and modifies Redmine core behaviour. High coverage ensures
-regressions surface before they reach production.
+regressions surface before they reach production. Unit tests mock the LLM, so
+only a real-browser, real-LLM run proves that a screen and its provider
+settings work end to end.
 
 ### II. Design Document Authority (NON-NEGOTIABLE)
 
@@ -192,11 +205,13 @@ All feature work MUST follow this sequence:
    proceeding. Zero offenses is the required gate. Use the `/rubocop` skill for
    the full fix-and-verify workflow.
 7. Verify test coverage is 95%+ before requesting review.
-8. Run `yard stats --list-undoc` and fix ALL undocumented public APIs before
+8. For a feature that changes a browser-operated AI feature, add or update the
+   Playwright E2E scenario and run the affected scenarios (see Principle I).
+9. Run `yard stats --list-undoc` and fix ALL undocumented public APIs before
    requesting review. Zero undocumented items is the required gate.
-9. Record every review finding that leads to a code change (GitHub Copilot PR
+10. Record every review finding that leads to a code change (GitHub Copilot PR
    review or local AI review) in `docs/code-review-feedback/` (see Principle VI).
-10. Merge via PR targeting `develop`; `main` receives only production-ready releases.
+11. Merge via PR targeting `develop`; `main` receives only production-ready releases.
 
 **Commit messages** MUST be written in plain English. MUST NOT reference
 Claude Code or any AI tooling in commit messages.
@@ -216,6 +231,7 @@ are made during planning or implementation (see Principle VI).
 | CSS | Redmine design system only; no custom colors or fonts |
 | Testing framework | `shoulda` assertions; `mocha` for external mocks |
 | Coverage target | ≥ 95% (checked in `coverage/`) |
+| E2E testing | Playwright under `e2e/`; local-only, real LLM calls; required for browser-operated AI feature changes; not in regression-check |
 | Code linting | Run `rubocop` after every Ruby file modification; zero offenses required; use `/rubocop` skill for auto-fix and test verification |
 | Documentation | YARD for all public APIs; MUST run `yard stats --list-undoc` after implementation and fix all undocumented items before PR review |
 | File creation | Prefer editing existing files; create new files only when necessary |
@@ -247,4 +263,4 @@ section in `plan.md` serves this purpose for planned features.
 For runtime development guidance not covered by this constitution, refer to
 `AGENTS.md`.
 
-**Version**: 1.4.1 | **Ratified**: 2026-02-27 | **Last Amended**: 2026-10-09
+**Version**: 1.5.0 | **Ratified**: 2026-02-27 | **Last Amended**: 2026-12-16
