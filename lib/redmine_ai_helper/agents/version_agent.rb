@@ -10,7 +10,7 @@ module RedmineAiHelper
       # @return [String] The backstory prompt
       def backstory
         prompt = load_prompt("version_agent/backstory")
-        content = prompt.format
+        content = prompt.format(root_path: root_path)
         content
       end
 

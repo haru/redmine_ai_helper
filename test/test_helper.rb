@@ -560,3 +560,37 @@ module IssueVisibilityTestHelper
   end
 end
 ActiveSupport.on_load(:active_support_test_case) { include IssueVisibilityTestHelper }
+
+# Runs a block as if Redmine were deployed under a subdirectory such as
+# "/redmine": it sets both Redmine::Utils.relative_url_root and the route
+# helpers' script_name, and puts both back exactly as they were (a nil root
+# stays nil, an absent script_name key stays absent) when the block ends,
+# even on error. The script_name is restored even if restoring the root raises.
+module RelativeUrlRootTestHelper
+  # @param prefix [String] the subdirectory prefix; must start with "/" and not end with "/"
+  # @yield the code to run under the prefix
+  # @return [Object] the block's value
+  # @raise [ArgumentError] when prefix is not such a String
+  def with_relative_url_root(prefix)
+    unless prefix.is_a?(String) && prefix.start_with?("/") && !prefix.end_with?("/")
+      raise ArgumentError, "prefix must be a String starting with '/' and not ending with '/', got #{prefix.inspect}"
+    end
+
+    route_options = Rails.application.routes.default_url_options
+    original_root = ActionController::Base.relative_url_root
+    had_script_name = route_options.key?(:script_name)
+    original_script_name = route_options[:script_name]
+    begin
+      Redmine::Utils.relative_url_root = prefix
+      route_options[:script_name] = prefix
+      yield
+    ensure
+      begin
+        Redmine::Utils.relative_url_root = original_root
+      ensure
+        had_script_name ? route_options[:script_name] = original_script_name : route_options.delete(:script_name)
+      end
+    end
+  end
+end
+ActiveSupport.on_load(:active_support_test_case) { include RelativeUrlRootTestHelper }

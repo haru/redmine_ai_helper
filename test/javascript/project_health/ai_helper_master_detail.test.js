@@ -453,6 +453,25 @@ describe("AiHelperMasterDetail", () => {
   });
 
   describe("window.updateHealthReportHistory", () => {
+    // Mounts the history container where the ERB renders it: inside the master pane.
+    // `url: null` omits the data-history-url attribute.
+    async function mountHistory({ url = "/projects/8/ai_helper/health_reports", html = "" } = {}) {
+      const { masterPane } = addLayout();
+      const historyContainer = document.createElement("div");
+      historyContainer.id = "ai-helper-health-report-history-container";
+      if (url !== null) {
+        historyContainer.setAttribute("data-history-url", url);
+      }
+      historyContainer.innerHTML = html;
+      masterPane.appendChild(historyContainer);
+      await loadClass();
+      return { historyContainer, xhrInstances: createXhrMock() };
+    }
+
+    afterEach(() => {
+      window.history.replaceState({}, "", "/");
+    });
+
     it("does nothing when the history container is absent", async () => {
       addLayout();
       await loadClass();
@@ -460,6 +479,27 @@ describe("AiHelperMasterDetail", () => {
 
       window.updateHealthReportHistory();
 
+      expect(xhrInstances.length).toBe(0);
+    });
+
+    it("requests the server-generated data-history-url, not a URL built from the page path", async () => {
+      window.history.replaceState({}, "", "/projects/other/projects/p1/ai_helper");
+      const { xhrInstances } = await mountHistory({ url: "/redmine/projects/p1/ai_helper/health_reports" });
+
+      window.updateHealthReportHistory();
+
+      const xhr = xhrInstances[0];
+      expect(xhr.open).toHaveBeenCalledWith("GET", "/redmine/projects/p1/ai_helper/health_reports", true);
+      expect(xhr.setRequestHeader).toHaveBeenCalledWith("Accept", "text/html");
+    });
+
+    it.each([
+      ["missing", null],
+      ["empty", ""],
+    ])("throws naming data-history-url when the attribute is %s", async (_label, url) => {
+      const { xhrInstances } = await mountHistory({ url });
+
+      expect(() => window.updateHealthReportHistory()).toThrow(/data-history-url/);
       expect(xhrInstances.length).toBe(0);
     });
 
@@ -476,12 +516,7 @@ describe("AiHelperMasterDetail", () => {
           text: () => Promise.resolve("<div></div>"),
         }),
       ));
-      const historyContainer = document.createElement("div");
-      historyContainer.id = "ai-helper-health-report-history-container";
-      container.appendChild(historyContainer);
-      addLayout();
-      await loadClass();
-      const xhrInstances = createXhrMock();
+      const { historyContainer, xhrInstances } = await mountHistory();
 
       window.updateHealthReportHistory();
 
@@ -504,12 +539,7 @@ describe("AiHelperMasterDetail", () => {
     });
 
     it("invokes the provided callback instead of auto-selecting", async () => {
-      const historyContainer = document.createElement("div");
-      historyContainer.id = "ai-helper-health-report-history-container";
-      container.appendChild(historyContainer);
-      addLayout();
-      await loadClass();
-      const xhrInstances = createXhrMock();
+      const { xhrInstances } = await mountHistory();
       const callback = vi.fn();
 
       window.updateHealthReportHistory(callback);
@@ -522,13 +552,7 @@ describe("AiHelperMasterDetail", () => {
     });
 
     it("does not touch the container when the request fails", async () => {
-      const historyContainer = document.createElement("div");
-      historyContainer.id = "ai-helper-health-report-history-container";
-      historyContainer.innerHTML = "<p>original</p>";
-      container.appendChild(historyContainer);
-      addLayout();
-      await loadClass();
-      const xhrInstances = createXhrMock();
+      const { historyContainer, xhrInstances } = await mountHistory({ html: "<p>original</p>" });
 
       window.updateHealthReportHistory();
       const xhr = xhrInstances[0];

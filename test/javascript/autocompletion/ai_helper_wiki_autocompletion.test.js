@@ -78,7 +78,6 @@ describe("initializeWikiCompletion (from wiki/_textarea_overlay.html.erb)", () =
     container.id = "ai-helper-wiki-textarea-overlay";
     container.dataset.config = JSON.stringify({
       endpoint: "/projects/test/ai_helper/suggest_wiki_completion",
-      projectIdentifier: "test",
       userId: "1",
       isSectionEdit: false,
       debounceDelay: 300,
@@ -100,6 +99,7 @@ describe("initializeWikiCompletion (from wiki/_textarea_overlay.html.erb)", () =
   });
 
   afterEach(() => {
+    window.history.replaceState({}, "", "/");
     cleanup?.removeRegisteredListeners();
     cleanup = undefined;
     jstNodes.forEach((node) => node.remove());
@@ -173,18 +173,56 @@ describe("initializeWikiCompletion (from wiki/_textarea_overlay.html.erb)", () =
     expect(dom.checkboxContainer.style.display).toBe("block");
   });
 
-  it("detects wiki page name from URL and adjusts endpoint", async () => {
+  it("passes config.endpoint to AiHelperAutoCompletion unchanged, whatever the page URL is", async () => {
     autoCompletionMock.mockImplementation(function() { this.init = vi.fn(); });
-    vi.stubGlobal("location", {
-      pathname: "/projects/test/wiki/SomePage/edit",
+    const endpoint = "/redmine/projects/p1/ai_helper/wiki/SomePage/suggest_completion";
+    container.dataset.config = JSON.stringify({
+      ...JSON.parse(container.dataset.config),
+      endpoint,
+    });
+    window.history.replaceState({}, "", "/projects/other/projects/p1/wiki/OtherPage/edit");
+    const dom = createWikiDOM();
+    cleanup = await loadScriptAndFireDOMContentLoaded("assets/javascripts/autocompletion/ai_helper_wiki_autocompletion");
+
+    expect(autoCompletionMock).toHaveBeenCalledTimes(1);
+    expect(autoCompletionMock.mock.calls[0][1].endpoint).toBe(endpoint);
+    dom.parent.remove();
+  });
+
+  it.each([
+    ["missing", undefined],
+    ["empty", ""],
+  ])("throws naming endpoint when config.endpoint is %s", async (_label, endpoint) => {
+    const config = { ...JSON.parse(container.dataset.config) };
+    delete config.endpoint;
+    if (endpoint !== undefined) {config.endpoint = endpoint;}
+    container.dataset.config = JSON.stringify(config);
+    const dom = createWikiDOM();
+
+    await expect(
+      loadScriptAndFireDOMContentLoaded("assets/javascripts/autocompletion/ai_helper_wiki_autocompletion"),
+    ).rejects.toThrow(/endpoint/);
+
+    expect(autoCompletionMock).not.toHaveBeenCalled();
+    dom.parent.remove();
+  });
+
+  it("keeps the request contract: customRequestData body and the other options", async () => {
+    autoCompletionMock.mockImplementation(function() { this.init = vi.fn(); });
+    container.dataset.config = JSON.stringify({
+      ...JSON.parse(container.dataset.config),
+      isSectionEdit: true,
     });
     const dom = createWikiDOM();
     cleanup = await loadScriptAndFireDOMContentLoaded("assets/javascripts/autocompletion/ai_helper_wiki_autocompletion");
 
-    const callArgs = autoCompletionMock.mock.calls[0];
-    expect(callArgs[1].endpoint).toBe(
-      "/projects/test/ai_helper/wiki/SomePage/suggest_completion"
-    );
+    const options = autoCompletionMock.mock.calls[0][1];
+    expect(options.customRequestData("abc", 2)).toEqual({
+      text: "abc",
+      cursor_position: 2,
+      context_type: "wiki",
+      is_section_edit: true,
+    });
     dom.parent.remove();
   });
 

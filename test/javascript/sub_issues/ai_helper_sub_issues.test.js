@@ -33,13 +33,48 @@ describe("ai_helper_sub_issues (IIFE)", () => {
     });
     observerInstances.forEach((observer) => observer.disconnect());
     container.remove();
+    window.history.replaceState({}, "", "/");
     vi.unstubAllGlobals();
     vi.useRealTimers();
   });
 
+  // Runs fn while collecting uncaught errors raised on window (for example from
+  // event listeners) so that a deliberate throw does not surface as a vitest
+  // unhandled error. Resolves to the collected messages. Errors thrown from a
+  // timer callback are not collected here (see changeTrackerAndCaptureErrors).
+  async function captureWindowErrors(fn) {
+    const messages = [];
+    const onError = (event) => {
+      messages.push(String(event.error ?? event.message));
+      event.preventDefault();
+    };
+    window.addEventListener("error", onError);
+    try {
+      await fn();
+    } finally {
+      window.removeEventListener("error", onError);
+    }
+    return messages;
+  }
+
+  function mountAssigneeSelect(rowIndex, assigneeSelectId) {
+    const assigneeSelect = document.createElement("select");
+    assigneeSelect.id = assigneeSelectId || `sub_issues_assigned_to_id_${rowIndex}`;
+    container.appendChild(assigneeSelect);
+    return assigneeSelect;
+  }
+
+  function appendOptions(select, values) {
+    for (const value of new Set(values.filter((v) => v !== undefined))) {
+      const option = document.createElement("option");
+      option.value = value;
+      select.appendChild(option);
+    }
+  }
+
   function createTrackerSelect({
     trackerId = "1",
-    projectId = "5",
+    assignableUsersUrl = "/projects/5/ai_helper/assignable_users",
     rowIndex = "0",
     assigneeSelectId,
     extraOptionValues = [],
@@ -47,23 +82,17 @@ describe("ai_helper_sub_issues (IIFE)", () => {
   } = {}) {
     const select = document.createElement("select");
     select.className = "sub-issue-tracker-select";
-    select.dataset.projectId = projectId;
+    if (assignableUsersUrl !== null) {select.dataset.assignableUsersUrl = assignableUsersUrl;}
     select.dataset.rowIndex = rowIndex;
 
-    for (const value of new Set([trackerId, ...extraOptionValues].filter((v) => v !== undefined))) {
-      const option = document.createElement("option");
-      option.value = value;
-      select.appendChild(option);
-    }
+    appendOptions(select, [trackerId, ...extraOptionValues]);
     select.value = trackerId || "";
 
     const mountPoint = wrapInDiv ? document.createElement("div") : container;
     mountPoint.appendChild(select);
     if (wrapInDiv) {container.appendChild(mountPoint);}
 
-    const assigneeSelect = document.createElement("select");
-    assigneeSelect.id = assigneeSelectId || `sub_issues_assigned_to_id_${rowIndex}`;
-    container.appendChild(assigneeSelect);
+    const assigneeSelect = mountAssigneeSelect(rowIndex, assigneeSelectId);
 
     return { select, assigneeSelect };
   }
@@ -103,7 +132,7 @@ describe("ai_helper_sub_issues (IIFE)", () => {
   }
 
   it("loads assignees for trackers that already have a value on init", async () => {
-    const { select, assigneeSelect } = createTrackerSelect({ trackerId: "2", projectId: "7", rowIndex: "3" });
+    const { select, assigneeSelect } = createTrackerSelect({ trackerId: "2", rowIndex: "3" });
     stubFetch(async () => ({
       ok: true,
       json: async () => [{ id: 10, name: "Alice" }, { id: 11, name: "Bob" }],
@@ -111,7 +140,7 @@ describe("ai_helper_sub_issues (IIFE)", () => {
 
     await load();
 
-    expect(fetchMock).toHaveBeenCalledWith("/projects/7/ai_helper/assignable_users?tracker_id=2");
+    expect(fetchMock).toHaveBeenCalledWith("/projects/5/ai_helper/assignable_users?tracker_id=2");
     expect(assigneeSelect.querySelectorAll("option").length).toBe(3);
     expect(assigneeSelect.querySelectorAll("option")[1].textContent).toBe("Alice");
     void select;
@@ -129,7 +158,6 @@ describe("ai_helper_sub_issues (IIFE)", () => {
   it("loads assignees when a tracker select changes", async () => {
     const { select, assigneeSelect } = createTrackerSelect({
       trackerId: "",
-      projectId: "9",
       rowIndex: "1",
       extraOptionValues: ["4"],
     });
@@ -145,12 +173,12 @@ describe("ai_helper_sub_issues (IIFE)", () => {
     select.dispatchEvent(new Event("change", { bubbles: true }));
     await new Promise((resolve) => setTimeout(resolve, 0));
 
-    expect(fetchMock).toHaveBeenCalledWith("/projects/9/ai_helper/assignable_users?tracker_id=4");
+    expect(fetchMock).toHaveBeenCalledWith("/projects/5/ai_helper/assignable_users?tracker_id=4");
     expect(assigneeSelect.querySelectorAll("option").length).toBe(2);
   });
 
   it("preserves the current assignee selection when the option is still present", async () => {
-    const { select, assigneeSelect } = createTrackerSelect({ trackerId: "1", projectId: "1", rowIndex: "2" });
+    const { select, assigneeSelect } = createTrackerSelect({ trackerId: "1", rowIndex: "2" });
     stubFetch(async () => ({
       ok: true,
       json: async () => [{ id: 5, name: "Dave" }],
@@ -197,8 +225,64 @@ describe("ai_helper_sub_issues (IIFE)", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("requests the server-generated data-assignable-users-url, not a URL built from the page path", async () => {
+    window.history.replaceState({}, "", "/projects/other/projects/p1/issues/3");
+    const { assigneeSelect } = createTrackerSelect({
+      trackerId: "2",
+      assignableUsersUrl: "/redmine/projects/7/ai_helper/assignable_users",
+      rowIndex: "3",
+    });
+    stubFetch(async () => ({ ok: true, json: async () => [{ id: 10, name: "Alice" }] }));
+
+    await load();
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledWith("/redmine/projects/7/ai_helper/assignable_users?tracker_id=2");
+    expect(assigneeSelect.querySelectorAll("option").length).toBe(2);
+  });
+
+  // The throw from a timer-driven init is reported by the runtime, not by
+  // window, so the guard is driven through a change event, which window reports.
+  async function changeTrackerAndCaptureErrors(assignableUsersUrl) {
+    const { select } = createTrackerSelect({
+      trackerId: "",
+      extraOptionValues: ["1"],
+      assignableUsersUrl,
+      rowIndex: "0",
+    });
+    stubFetch(async () => ({ ok: true, json: async () => [] }));
+    await load();
+    fetchMock.mockClear();
+
+    return captureWindowErrors(async () => {
+      select.value = "1";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+  }
+
+  it.each([
+    ["missing", null],
+    ["empty", ""],
+  ])("throws naming data-assignable-users-url when the attribute is %s", async (_label, url) => {
+    const errors = await changeTrackerAndCaptureErrors(url);
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(errors.join("\n")).toMatch(/data-assignable-users-url/);
+  });
+
+  it("returns without fetching when the assignee select for the row is absent", async () => {
+    const { assigneeSelect } = createTrackerSelect({ trackerId: "1", rowIndex: "4" });
+    assigneeSelect.remove();
+    stubFetch(async () => ({ ok: true, json: async () => [] }));
+
+    await load();
+
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("logs an error and leaves the assignee select untouched when the fetch fails", async () => {
-    const { assigneeSelect } = createTrackerSelect({ trackerId: "1", projectId: "1", rowIndex: "0" });
+    const { assigneeSelect } = createTrackerSelect({ trackerId: "1", rowIndex: "0" });
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     stubFetch(async () => ({ ok: false, status: 500 }));
 
@@ -220,14 +304,13 @@ describe("ai_helper_sub_issues (IIFE)", () => {
     // element (as it would when a server-rendered row fragment is inserted).
     const { assigneeSelect } = createTrackerSelect({
       trackerId: "3",
-      projectId: "2",
       rowIndex: "0",
       wrapInDiv: true,
     });
     // MutationObserver callbacks run as a microtask after the mutation.
     await new Promise((resolve) => setTimeout(resolve, 0));
 
-    expect(fetchMock).toHaveBeenCalledWith("/projects/2/ai_helper/assignable_users?tracker_id=3");
+    expect(fetchMock).toHaveBeenCalledWith("/projects/5/ai_helper/assignable_users?tracker_id=3");
     expect(assigneeSelect.querySelectorAll("option").length).toBe(2);
   });
 

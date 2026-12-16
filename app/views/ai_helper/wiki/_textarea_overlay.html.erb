@@ -7,8 +7,11 @@
 <% if params[:controller] == 'wiki' && (params[:action] == 'edit' || params[:action] == 'show') && RedmineAiHelper::Util::PermissionChecker.module_enabled?(project: project) && User.current.allowed_to?(:edit_wiki_pages, project) %>
 
 <div id="ai-helper-wiki-textarea-overlay" data-config='<%= {
-  endpoint: ai_helper_suggest_wiki_completion_path(project.identifier),
-  projectIdentifier: project.identifier,
+  endpoint: if params[:id].present?
+              ai_helper_suggest_wiki_completion_with_page_path(project.identifier, page_name: params[:id])
+            else
+              ai_helper_suggest_wiki_completion_path(project.identifier)
+            end,
   userId: User.current.id,
   isSectionEdit: @section.present?,
   debounceDelay: ac[:debounce_delay] || 300,

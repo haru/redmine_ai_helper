@@ -15,7 +15,8 @@
 <div class="ai-helper-master-detail-layout">
   <!-- Master Pane (Left - Report History) -->
   <div class="ai-helper-master-pane box">
-    <div id="ai-helper-health-report-history-container">
+    <div id="ai-helper-health-report-history-container"
+         data-history-url="<%= ai_helper_health_report_history_path(@project) %>">
       <%
         # Use @limit from controller if available, otherwise calculate it
         unless @limit

@@ -1,8 +1,8 @@
 ---
 title: Issue AI Features
 type: component
-sources: [S014, S017, S021, S035, S061, S064, S068, S075, S077, S079]
-updated: 2026-12-12
+sources: [S014, S017, S021, S035, S061, S064, S068, S075, S077, S079, S082]
+updated: 2026-12-16
 ---
 
 # Issue AI Features
@@ -75,36 +75,11 @@ by `similarity_score` (S014).
 
 ## Inline completion
 
-A fill-in-the-middle experience: `IssueReadAgent` (or
-`WikiAgent#generate_wiki_completion`) fetches suggestions from the cursor's
-surrounding text via the `inline_completion` template, rendered as an overlay
-behind a transparent textarea — description and notes fields only (S014).
-
-Unlike the other features here, completion fires *while typing*, so its requests
-must be debounced, deduplicated, aborted when superseded, and bounded by a short
-server-side timeout with retries disabled — otherwise stale requests pile up and
-block unrelated actions such as saving the issue (S021). See
-[Inline Completion Request Flow](./inline-completion-request-flow.md) and
-[Completion Request Timeout Policy](./completion-request-timeout-policy.md).
-
-### Comment edit form and comment context
-
-The typo check link and the completion checkbox also appear in the edit form of
-a posted comment, and completion for comments always uses the note context with
-a newest-first history; when editing, the writer is the comment's author and
-only earlier comments are used. Details, validation and failure handling:
-[Comment Edit Form Aids](./comment-edit-form-aids.md) (S061).
-
-### Form re-render resilience
-
-Changing the project, tracker, status or parent field re-renders
-`#all_attributes`, and `AiHelperIssueFormAids` re-attaches the description
-completion, typo check, duplicate check and assignee suggestion per render.
-Details: [Issue Form Re-render Resilience](./issue-form-rerender-resilience.md)
-(S064).
+A fill-in-the-middle overlay for the description and notes fields, fed by `IssueReadAgent` or `WikiAgent#generate_wiki_completion`. Request handling, comment edit forms and re-render resilience are on [Issue Inline Completion](./issue-inline-completion.md) (S014).
 
 ## Related
 
+- Sub-issue assignee reload and wiki completion use server-generated URLs; LLM links carry the root path: [Browser Requests Use Server-Generated URLs](./browser-requests-server-generated-urls.md) · [Root Path in LLM Link Instructions](./subdirectory-llm-link-root-path.md) (S082).
 - [Multi-Agent Architecture](./multi-agent-architecture.md) ·
   [Think Model](./think-model.md) · [Vector Search](./vector-search.md) ·
   [Tool System](./tool-system.md) · [Plugin Overview](./plugin-overview.md) ·

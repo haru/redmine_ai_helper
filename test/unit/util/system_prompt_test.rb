@@ -248,4 +248,31 @@ class SystemPromptTest < ActiveSupport::TestCase
 
     assert_equal first, system_prompt.context_prompt
   end
+
+  def fixed_prompt_for(locale)
+    I18n.with_locale(locale) do
+      RedmineAiHelper::Util::SystemPrompt.new(controller_name: "projects", action_name: "show", project: @project).fixed_prompt
+    end
+  end
+
+  def test_fixed_prompt_example_has_root_path_under_subdirectory
+    with_relative_url_root("/redmine") do
+      assert_includes fixed_prompt_for(:en), "(e.g., /redmine/projects/redmine_ai_helper/wiki/WikiPage)"
+      assert_includes fixed_prompt_for(:ja), "(例: /redmine/projects/redmine_ai_helper/wiki/WikiPage)"
+    end
+  end
+
+  def test_fixed_prompt_example_unchanged_on_root_deployment
+    assert_includes fixed_prompt_for(:en), "(e.g., /projects/redmine_ai_helper/wiki/WikiPage)"
+    assert_includes fixed_prompt_for(:ja), "(例: /projects/redmine_ai_helper/wiki/WikiPage)"
+  end
+
+  def test_fixed_prompt_is_stable_across_per_request_inputs
+    with_relative_url_root("/redmine") do
+      first = RedmineAiHelper::Util::SystemPrompt.new(controller_name: "projects", action_name: "show", project: @project).fixed_prompt
+      other = RedmineAiHelper::Util::SystemPrompt.new(controller_name: "issues", action_name: "show", content_id: @issue.id, project: projects(:projects_002)).fixed_prompt
+
+      assert_equal first, other
+    end
+  end
 end

@@ -1,8 +1,8 @@
 ---
 title: Prompt Caching & Split System Prompt
 type: decision
-sources: [S043, S078]
-updated: 2026-12-12
+sources: [S043, S078, S082]
+updated: 2026-12-16
 ---
 
 # Prompt Caching & Split System Prompt
@@ -48,6 +48,7 @@ system string with no markers (S043, S078).
 - Variable values moved into separate templates: `base_agent/current_time` and
   `leader_agent/system_prompt_context`. Wording is unchanged — only positions
   move; time capture timing and `iso8601` format are unchanged (S043).
+- `root_path` (`home_path`, constant per process) is rendered into the fixed part, so the cacheable prefix stays equal across requests: [Root Path in LLM Link Instructions](./subdirectory-llm-link-root-path.md) (S082).
 - `Instructions.coerce` accepts nil, String, or `Instructions` and raises
   `ArgumentError` otherwise; code treating `system_prompt` as a String must
   call `to_s` (S043).

@@ -21,7 +21,7 @@
                     title: @issue.tracker.description,
                     id: "sub_issues_tracker_id_#{i}",
                     class: "sub-issue-tracker-select",
-                    data: { project_id: @issue.project_id, row_index: i } %>
+                    data: { assignable_users_url: ai_helper_assignable_users_path(id: @issue.project_id), row_index: i } %>
             </td>
             <td>
                 <span id="ai_helper_sub_issue_subject_<%= i %>">
