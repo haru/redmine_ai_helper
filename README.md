@@ -33,6 +33,7 @@
   - [Role and Permission Settings](#role-and-permission-settings)
   - [Project-specific Settings](#project-specific-settings)
   - [Data Access Policy](#data-access-policy)
+  - [API Keys in Log Files](#api-keys-in-log-files)
 - [⚙️ Advanced Configuration](#️-advanced-configuration)
   - [Nginx Reverse Proxy Settings](#nginx-reverse-proxy-settings)
   - [MCP Server Settings](#mcp-server-settings)
@@ -423,6 +424,10 @@ AI Helper never reads or writes more than the requesting user's own Redmine perm
 - **Never beyond Redmine permissions**: AI Helper only reads or updates data the requesting user themselves can view or edit in Redmine. It cannot bypass Redmine's access control.
 - **Module-enabled projects only, by default**: Even if the user has Redmine permission for a project, AI Helper does not access that project's data unless the AI Helper module is enabled there. If you have a project whose content must never be sent to the LLM, simply leave the AI Helper module disabled for it — that project is excluded automatically.
 - **Optional cross-project access**: Administrators can enable **"Target all projects"** on the general tab of the AI Helper settings page. Once enabled, AI Helper can also read and update data in projects where the AI Helper module is disabled, as long as the requesting user has the necessary Redmine permissions there. This is useful for instances where sending all project data to the LLM is acceptable and cross-project questions (e.g., "list overdue issues across all projects") are desired. This setting is off by default; enabling it does not change which projects show the AI Helper chat form or other UI — that continues to depend solely on the module setting.
+
+## API Keys in Log Files
+
+AI Helper 3.14.1 and earlier wrote the API keys you enter in the admin screens — the model profile API key and the Qdrant (vector search) API key — to the Redmine log in plain text: in the request log "Parameters:" line for every request that submitted them, and in the SQL statements when the log level is debug (Redmine's development and test default; the production default is info). Administrators who entered keys with those versions should rotate them at the provider (LLM service or Qdrant) and delete or redact old log files, including copies in log aggregation services and backups. From the version that fixes this, the plugin registers log filters for these keys, so newly entered keys are written to the log only as `[FILTERED]`.
 
 # ⚙️ Advanced Configuration
 

@@ -55,6 +55,7 @@ page files, not here.
 - [E2E Redmine Isolation](./pages/e2e-redmine-isolation.md) — ADR-087: why the Playwright E2E Redmine runs in `development` with every write moved into `e2e/.run/`, puma lifecycle, rejected alternatives, and the unisolated `config/ai_helper/` gotcha.
 - [Browser Requests Use Server-Generated URLs](./pages/browser-requests-server-generated-urls.md) — ADR-088 (#611): history, assignee and wiki-completion URLs come from ERB route helpers via data attributes, missing attribute throws, `params[:id]` as page name, FR-007 audit, rejected alternatives.
 - [Root Path in LLM Link Instructions](./pages/subdirectory-llm-link-root-path.md) — ADR-088: LLM links lost the `/redmine` prefix; `root_path` (`home_path`) in the prompts, 8-feature verification, `relative_url_root` gotcha, rejected rewrites.
+- [Secret Log Filter Registration](./pages/secret-log-filter-registration.md) — ADR-089 (GHSA-wrrm-62r6-qjpj): `SecretParameterFilter.install` adds `access_key`/`api_key` in place to `config.filter_parameters` and `ActiveRecord::Base.filter_attributes` from `init.rb`; the env_config memoization and copy-once mechanics, partial-match scope, rejected alternatives.
 
 ## component
 - [Chat Channel Gateway Architecture](./pages/chat-channel-gateway-architecture.md) — core + adapters structure, capability declaration, and gateway operational model.

@@ -29,6 +29,13 @@ Dir[File.join(File.dirname(__FILE__), "lib/redmine_ai_helper/chat_channel/adapte
   require file
 end
 require_dependency "redmine_ai_helper/view_hook"
+require "redmine_ai_helper/secret_parameter_filter"
+
+# Keep API keys out of the Redmine log (GHSA-wrrm-62r6-qjpj): registers
+# access_key / api_key in the request log and SQL log filters. Runs on every
+# to_prepare (boot and every development reload) and is idempotent.
+RedmineAiHelper::SecretParameterFilter.install
+
 Dir[File.join(File.dirname(__FILE__), "lib/redmine_ai_helper/agents", "*_agent.rb")].sort.each do |file|
   require file
 end

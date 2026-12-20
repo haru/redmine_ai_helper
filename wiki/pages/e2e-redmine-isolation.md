@@ -1,8 +1,8 @@
 ---
 title: E2E Redmine Isolation
 type: decision
-sources: [S081]
-updated: 2026-12-16
+sources: [S081, S083]
+updated: 2026-12-20
 ---
 
 # E2E Redmine Isolation
@@ -55,8 +55,10 @@ root (S081). Scenario order, selection and call counting are on
 - The E2E database holds the model profiles' API keys by design, so key
   scanning excludes `e2e/.run/db/` (S081).
 
-> ⚠ Related finding: `access_key` is absent from Redmine's `filter_parameters`
-> (`:password, :salt, :token, :twofa_totp_key, /\Akey\z/`), so a real install
-> logs a model profile's key in plain text when the form is submitted. The E2E
-> boot adds it only for its own server; the plugin defect is tracked outside
-> this feature (S081).
+> Related finding, fixed by S083: `access_key` was absent from Redmine's
+> `filter_parameters` (`:password, :salt, :token, :twofa_totp_key, /\Akey\z/`),
+> so a real install logged a model profile's key in plain text when the form
+> was submitted, and the E2E boot carried its own `config.filter_parameters <<
+> :access_key` for its server. The plugin now registers the filters itself and
+> the boot entry was removed, so the E2E secret scan checks the plugin's filter
+> (S083, [Secret Log Filter Registration](./secret-log-filter-registration.md)).
