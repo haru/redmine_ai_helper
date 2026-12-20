@@ -36,7 +36,7 @@ class AiHelperSecretParameterLogTest < Redmine::IntegrationTest
       assert_equal "sk-log-create-unique-42", profile.access_key
       assert_log_hides_secret(log, "access_key", "sk-log-create-unique-42")
       assert_includes log, "gpt-log-visible-model"
-      assert_includes log, '["access_key", "[FILTERED]"]'
+      assert_sql_binds_filtered(log, "access_key")
     end
   end
 
@@ -55,7 +55,7 @@ class AiHelperSecretParameterLogTest < Redmine::IntegrationTest
       assert_redirected_to ai_helper_setting_path(tab: "model")
       assert_equal "sk-log-update-unique-43", profile.reload.access_key
       assert_log_hides_secret(log, "access_key", "sk-log-update-unique-43")
-      assert_includes log, '["access_key", "[FILTERED]"]'
+      assert_sql_binds_filtered(log, "access_key")
     end
 
     # C-7: a dummy key keeps the stored key (FR-005, unchanged behaviour).
@@ -117,7 +117,7 @@ class AiHelperSecretParameterLogTest < Redmine::IntegrationTest
       assert_equal "qdrant-log-save-unique-45", setting.vector_search_api_key
       assert_log_hides_secret(log, "vector_search_api_key", "qdrant-log-save-unique-45")
       assert_includes log, "http://qdrant-visible:6333"
-      assert_includes log, '["vector_search_api_key", "[FILTERED]"]'
+      assert_sql_binds_filtered(log, "vector_search_api_key")
     end
   end
 
@@ -179,11 +179,30 @@ class AiHelperSecretParameterLogTest < Redmine::IntegrationTest
   # @param name [String] the secret parameter's name
   # @param value [String] the unique secret value submitted with the request
   def assert_log_hides_secret(log, name, value)
-    assert_not_includes log, value
     params_line = log.lines.find { |line| line.include?("Parameters:") }
 
     assert_not_nil params_line, "the request log has no Parameters: line"
+    assert_not_includes params_line, value
+    # Without prepared statements (mysql2/trilogy default) Rails writes the
+    # value into the SQL text, which no filter list reaches (ADR-089), so the
+    # whole log can only be checked when values travel as bind values.
+    assert_not_includes log, value if prepared_statements?
     assert_includes params_line, name
     assert_includes params_line, "[FILTERED]"
+  end
+
+  # Asserts the SQL log shows the secret column's bind value as filtered. It
+  # is skipped without prepared statements, where there are no bind values.
+  # @param log [String] the captured log text
+  # @param name [String] the secret column's name
+  def assert_sql_binds_filtered(log, name)
+    return unless prepared_statements?
+
+    assert_includes log, %(["#{name}", "[FILTERED]"])
+  end
+
+  # @return [Boolean] whether the test database sends values as bind values
+  def prepared_statements?
+    ActiveRecord::Base.connection.prepared_statements
   end
 end
