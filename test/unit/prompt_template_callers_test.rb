@@ -5,6 +5,7 @@ require "redmine_ai_helper/agents/issue_read_agent"
 require "redmine_ai_helper/agents/wiki_agent"
 require "redmine_ai_helper/agents/project_agent"
 require "redmine_ai_helper/agents/mcp_agent"
+require "redmine_ai_helper/agents/leader_agent"
 
 # PromptTemplate#format rejects missing and unknown variables. These tests run
 # the real templates through the callers that build their variables inline, so
@@ -22,6 +23,18 @@ require "redmine_ai_helper/agents/mcp_agent"
 # suggest_stuff_todo, the backstories) and the leader's web search notice are
 # driven with the real templates below.
 class PromptTemplateCallersTest < ActiveSupport::TestCase
+  # Link-rule fragment each backstory template renders; %<root>s is the root path.
+  BACKSTORY_LINK_RULES = {
+    "en" => {
+      "WikiAgent" => [ "wiki_agent/backstory", "The URL should start with \"%<root>s\" and" ],
+      "VersionAgent" => [ "version_agent/backstory", "(a relative path starting with `%<root>s`)" ]
+    },
+    "ja" => {
+      "WikiAgent" => [ "wiki_agent/backstory", "含めずに\"%<root>s\"から始まる" ],
+      "VersionAgent" => [ "version_agent/backstory", "(`%<root>s` から始まる相対パス)" ]
+    }
+  }.freeze
+
   fixtures :projects, :users, :issues, :issue_statuses, :trackers, :enumerations, :wikis, :wiki_pages, :wiki_contents, :versions, :issue_categories, :custom_fields, :enabled_modules
 
   setup do
@@ -33,6 +46,26 @@ class PromptTemplateCallersTest < ActiveSupport::TestCase
 
   teardown do
     User.current = @previous_user
+  end
+
+  context "root_path in the link instruction templates" do
+    %w[en ja].each do |locale|
+      should "render the leader agent's fixed system prompt with the prefix from the entry agent (#{locale})" do
+        I18n.with_locale(locale.to_sym) do
+          with_relative_url_root("/redmine") do
+            agent = RedmineAiHelper::Agents::LeaderAgent.new(project: @project)
+
+            assert_includes agent.system_prompt.fixed, "/redmine/projects/redmine_ai_helper/wiki/WikiPage"
+          end
+        end
+      end
+    end
+
+    should "declare root_path in both link-instruction templates" do
+      %w[base_agent/system_prompt leader_agent/system_prompt].each do |name|
+        assert_includes RedmineAiHelper::Util::PromptLoader.load_template(name).input_variables, "root_path", name
+      end
+    end
   end
 
   context "IssueReadAgent inline completion" do
@@ -191,6 +224,36 @@ class PromptTemplateCallersTest < ActiveSupport::TestCase
 
             assert_instance_of String, agent.backstory
             assert_not_empty agent.backstory
+          end
+        end
+      end
+    end
+  end
+
+  context "root_path in the WikiAgent and VersionAgent backstories" do
+    BACKSTORY_LINK_RULES.each do |locale, agents|
+      agents.each do |agent_name, (template, fragment)|
+        should "declare root_path in #{template} (#{locale})" do
+          I18n.with_locale(locale.to_sym) do
+            assert_includes RedmineAiHelper::Util::PromptLoader.load_template(template).input_variables, "root_path"
+          end
+        end
+
+        should "tell #{agent_name} the prefixed root path under a subdirectory deployment (#{locale})" do
+          I18n.with_locale(locale.to_sym) do
+            with_relative_url_root("/redmine") do
+              backstory = RedmineAiHelper::Agents.const_get(agent_name).new(project: @project).backstory
+
+              assert_includes backstory, format(fragment, root: "/redmine/")
+            end
+          end
+        end
+
+        should "keep the bare \"/\" rule in #{agent_name}'s backstory on a root deployment (#{locale})" do
+          I18n.with_locale(locale.to_sym) do
+            backstory = RedmineAiHelper::Agents.const_get(agent_name).new(project: @project).backstory
+
+            assert_includes backstory, format(fragment, root: "/")
           end
         end
       end

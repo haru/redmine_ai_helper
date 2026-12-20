@@ -1,7 +1,7 @@
 ---
 title: Plugin Overview
 type: concept
-sources: [S002, S003, S005, S013, S014, S033, S036, S042, S043, S044, S074, S081]
+sources: [S002, S003, S005, S013, S014, S033, S036, S042, S043, S044, S074, S081, S082]
 updated: 2026-12-16
 ---
 
@@ -56,6 +56,7 @@ over RubyLLM (S002, S005). This page is the hub linking the wiki's topic pages.
   off) can let data access reach module-disabled projects too, via standard
   Redmine permissions — UI display and chat-gateway entry stay module-gated
   either way (S033).
+- **Subdirectory deployment** (e.g. `/redmine`): browser requests use ERB-generated URLs and prompts carry the root path from `RAILS_RELATIVE_URL_ROOT` — see [Browser Requests Use Server-Generated URLs](./browser-requests-server-generated-urls.md) and [Root Path in LLM Link Instructions](./subdirectory-llm-link-root-path.md) (S082).
 - **Deployment note**: behind Nginx, SSE streaming needs specific proxy
   settings — see [Nginx SSE Proxy](./nginx-sse-proxy.md) (S002).
 

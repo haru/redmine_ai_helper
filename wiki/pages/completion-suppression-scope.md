@@ -2,7 +2,7 @@
 title: Completion Suppression Scope
 type: decision
 sources: [S021, S023]
-updated: 2026-08-26
+updated: 2026-12-16
 ---
 
 # Completion Suppression Scope
@@ -29,6 +29,8 @@ Path 3 was originally a separate `dismissSuggestion()` that only Esc and blur
 called, which left the checkbox and `onTextChange` paths clearing the suggestion
 while the snapshot survived. ADR-021 folded it into `clearSuggestion` — the one
 way a suggestion can leave the screen — so the rule holds by construction (S021, S023).
+
+> **Update (checked against the code 2026-12-16)**: `clearSuggestion` now lives in `autocompletion/ai_helper_auto_completion_overlay.js`. Paths 1 and 2 use `forgetRequestSnapshot` (in `ai_helper_auto_completion.js`), which drops the snapshot only when it still describes that request, so a newer request's snapshot is left alone (S021).
 
 ## Why suppression must not outlive the suggestion
 

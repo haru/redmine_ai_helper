@@ -179,6 +179,38 @@ class RedmineAiHelper::BaseAgentTest < ActiveSupport::TestCase
     end
   end
 
+  context "system_prompt link instruction under a subdirectory deployment" do
+    should "tell the LLM to write internal links starting with the root path (en)" do
+      I18n.with_locale(:en) do
+        with_relative_url_root("/redmine") do
+          assert_includes @agent.system_prompt.fixed, 'only specify the path starting with "/redmine/"'
+        end
+      end
+    end
+
+    should "tell the LLM to write internal links starting with the root path (ja)" do
+      I18n.with_locale(:ja) do
+        with_relative_url_root("/redmine") do
+          assert_includes @agent.system_prompt.fixed, '"/redmine/"から始まるパス'
+        end
+      end
+    end
+
+    should "keep the root deployment instruction unchanged" do
+      I18n.with_locale(:en) { assert_includes @agent.system_prompt.fixed, 'only specify the path starting with "/".' }
+      I18n.with_locale(:ja) { assert_includes @agent.system_prompt.fixed, '"/"から始まるパスのみを記載してください' }
+    end
+
+    should "keep the fixed part equal when only per-request inputs change" do
+      with_relative_url_root("/redmine") do
+        first = @agent.system_prompt.fixed
+        other = BaseAgentTestModele::TestAgent.new(project: Project.find(2), langfuse: DummyLangfuse.new)
+
+        assert_equal first, other.system_prompt.fixed
+      end
+    end
+  end
+
   context "system_prompt with read_only_mode" do
     should "include the read-only notice when read_only_mode is true" do
       AiHelperSetting.stubs(:read_only_mode?).returns(true)

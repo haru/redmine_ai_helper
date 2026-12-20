@@ -8,7 +8,7 @@ updated: 2026-12-16
 # Browser-Side JavaScript Tests
 
 As of feature 046, the repository has a real JavaScript test runner: ESLint
-10 (flat config) + Vitest 4 (jsdom) + `@vitest/coverage-v8`, wired into
+10 (flat config) + Vitest (jsdom; v4 at feature 046, `^5.0.0` in `package.json` as of 2026-12-16) + `@vitest/coverage-v8`, wired into
 `.devcontainer/regression-check.sh` and a dedicated CI job. See
 [JavaScript Quality Tooling](./js-quality-tooling.md) for the toolchain and
 [Testing Classic Scripts via Dynamic Import](./classic-script-testing-strategy.md)

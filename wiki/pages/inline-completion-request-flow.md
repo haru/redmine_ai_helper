@@ -1,8 +1,8 @@
 ---
 title: Inline Completion Request Flow
 type: component
-sources: [S021, S022, S036, S061]
-updated: 2026-11-21
+sources: [S021, S022, S036, S061, S082]
+updated: 2026-12-16
 ---
 
 # Inline Completion Request Flow
@@ -69,6 +69,8 @@ by `isCheckingTypos` (S021).
 `"note"`); a comment edit form additionally sends `journal_id`. Validation,
 context and the per-form lifecycle are on
 [Comment Edit Form Aids](./comment-edit-form-aids.md) (S061).
+
+The wiki completion endpoint comes from `data-config.endpoint` (ERB route helper, page name = `params[:id]`), and the new-issue body no longer carries `project_identifier` (the server reads the project from the route): [Browser Requests Use Server-Generated URLs](./browser-requests-server-generated-urls.md) (S082).
 
 ## Settings
 

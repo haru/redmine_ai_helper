@@ -3123,6 +3123,35 @@ class AiHelperControllerTest < ActionController::TestCase
       end
     end
 
+    context "sub-issue draft tracker select URL" do
+      setup do
+        sign_in_project_member(%i[add_issues manage_subtasks])
+        drafts = [ "Draft 1", "Draft 2" ].map do |subject|
+          Issue.new(subject: subject, project: Issue.find(1).project, author: User.find(1), tracker_id: 1)
+        end
+        RedmineAiHelper::Llm.any_instance.stubs(:generate_sub_issues).returns(drafts)
+      end
+
+      should "give every tracker select the prefixed assignable-users URL and no data-project-id" do
+        with_relative_url_root("/redmine") { post_generate_sub_issues }
+
+        assert_response :success
+        assert_select "select.sub-issue-tracker-select", 2
+        assert_select "select.sub-issue-tracker-select[data-assignable-users-url=?]",
+                      "/redmine/projects/#{Issue.find(1).project_id}/ai_helper/assignable_users", 2
+        assert_select "select.sub-issue-tracker-select[data-project-id]", 0
+      end
+
+      should "give every tracker select the unprefixed URL on a root deployment" do
+        post_generate_sub_issues
+
+        assert_response :success
+        assert_select "select.sub-issue-tracker-select[data-assignable-users-url=?]",
+                      "/projects/#{Issue.find(1).project_id}/ai_helper/assignable_users", 2
+        assert_select "select.sub-issue-tracker-select[data-project-id]", 0
+      end
+    end
+
     context "sub-issue authorization" do
       should "refuse to add sub-issues without add_issues" do
         sign_in_project_member(%i[manage_subtasks])

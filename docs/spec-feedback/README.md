@@ -150,3 +150,6 @@ A concrete, checkable rule to apply when writing future specifications.
 | [SF-067](./067-task-reference-and-playwright-paths-not-checked.md) | Wrong task cross-reference and Playwright paths written without checking how they resolve | unconfirmed-assumption | 105-playwright-e2e-tests | Not yet |
 | [SF-068](./068-e2e-harness-edge-conditions-unspecified.md) | E2E harness left timeout, equal model names and support tests unspecified | scope-gap | 105-playwright-e2e-tests | Not yet |
 | [SF-069](./069-e2e-spec-assumed-behaviour-never-observed.md) | E2E spec assumed plugin and Playwright behaviour that implementation showed to be different | unconfirmed-assumption | 105-playwright-e2e-tests | Not yet |
+| [SF-070](./070-same-cause-audit-phrased-by-symptom.md) | Audit requirement phrased by the symptom missed a site with the same cause | scope-gap | 104-fix-subdirectory-urls | AGENTS.md |
+| [SF-071](./071-same-cause-grep-not-extended-to-prompt-templates.md) | Same-cause grep for the link instruction stopped at the shared prompts | scope-gap | 104-fix-subdirectory-urls | Not yet |
+| [SF-072](./072-error-rule-applied-to-two-of-three-scripts.md) | "Throw when the URL is missing" decided for two scripts, left out for the third | scope-gap | 104-fix-subdirectory-urls | Not yet |

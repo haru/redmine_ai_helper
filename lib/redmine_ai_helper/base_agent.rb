@@ -117,6 +117,14 @@ module RedmineAiHelper
       raise NotImplementedError
     end
 
+    # The path of the Redmine root as the browser sees it ("/" on a root
+    # deployment, "/redmine/" under a subdirectory). Prompts give it to the LLM
+    # so that links to Redmine pages carry the deployment prefix.
+    # @return [String] The root path, always starting and ending with "/".
+    def root_path
+      Rails.application.routes.url_helpers.home_path
+    end
+
     # Whether the agent is enabled or not
     # @return [Boolean] true if the agent is enabled, false otherwise
     def enabled?
@@ -158,7 +166,8 @@ module RedmineAiHelper
         role: role,
         backstory: backstory,
         lang: I18n.t(:general_lang_name),
-        read_only_notice: read_only_notice
+        read_only_notice: read_only_notice,
+        root_path: root_path
       )
       variable = load_prompt("base_agent/current_time").format(time: Time.now.iso8601)
 

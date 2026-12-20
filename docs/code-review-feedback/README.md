@@ -251,3 +251,8 @@ A concrete, checkable rule to apply when generating future code.
 | [CRF-165](./165-e2e-setup-and-teardown-hid-causes.md) | E2E setup was not repeatable and its teardown and reporters hid or replaced the real error | error-handling | Local AI review | Not yet |
 | [CRF-166](./166-e2e-assertions-could-pass-vacuously.md) | E2E assertions and recorder checks could pass without the behaviour they claim to verify | test-gap | Local AI review | Not yet |
 | [CRF-167](./167-e2e-docs-and-comments-overstated.md) | E2E docs and comments claimed more isolation and coverage than the code gives | doc-comment | Local AI review | Not yet |
+| [CRF-168](./168-relative-root-test-helper-not-used-and-restore-inexact.md) | The shared relative-root test helper was bypassed by three functional tests and restored state inexactly | test-gap | Local AI review | Not yet |
+| [CRF-169](./169-js-and-unit-tests-had-no-op-and-duplicate-cases.md) | Some new tests checked nothing, repeated each other or leaked page state | test-gap | Local AI review | Not yet |
+| [CRF-170](./170-wiki-completion-endpoint-missing-guard.md) | Wiki completion posted to `undefined` when `config.endpoint` was missing | error-handling | Local AI review | Not yet |
+| [CRF-171](./171-backstory-link-instruction-without-root-path.md) | Two agent backstories still told the LLM to start links with "/" | edge-case | Local AI review | Not yet |
+| [CRF-172](./172-adr-and-comments-diverged-from-research-and-code.md) | ADR-088 and several comments did not match research, code or each other | doc-comment | Local AI review | Not yet |

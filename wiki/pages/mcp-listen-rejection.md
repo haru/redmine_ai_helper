@@ -2,7 +2,7 @@
 title: MCP subscriptions/listen Rejection
 type: decision
 sources: [S027, S028, S029, S030, S031]
-updated: 2026-09-07
+updated: 2026-12-16
 ---
 
 # MCP `subscriptions/listen` Rejection (ADR-031)
@@ -38,7 +38,7 @@ calls) (S027, S028).
    bypassing `discover_capabilities` (S027).
 2. `RedmineAiHelper::Mcp::Transport < MCP::Server::Transports::StreamableHTTPTransport`
    overrides `serves_subscriptions_listen?` → `false` **and** the private
-   `handle_subscriptions_listen(body)` → a one-shot `404` / JSON-RPC `-32601`
+   `handle_subscriptions_listen(body, auth_info: nil)` → a one-shot `404` / JSON-RPC `-32601`
    response. Both were required under 1.3.0: the gem's `handle_modern`
    intercepted `subscriptions/listen` *before* consulting capabilities at all,
    so capability honesty alone couldn't stop a client that ignored it (S027,
