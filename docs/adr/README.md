@@ -141,3 +141,4 @@ Briefly describe alternatives that were rejected and why.
 | [086](./086-langfuse-send-failures-do-not-fail-ai-requests.md) | Langfuse send failures do not fail AI requests | Accepted |
 | [087](./087-e2e-redmine-isolation.md) | Isolate the Playwright E2E Redmine from the developer's Redmine | Accepted |
 | [088](./088-browser-requests-use-server-generated-urls.md) | Browser requests use server-generated URLs | Accepted |
+| [089](./089-plugin-registers-secret-log-filters.md) | The plugin registers the secret log filters itself | Accepted |

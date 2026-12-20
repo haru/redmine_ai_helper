@@ -153,3 +153,4 @@ A concrete, checkable rule to apply when writing future specifications.
 | [SF-070](./070-same-cause-audit-phrased-by-symptom.md) | Audit requirement phrased by the symptom missed a site with the same cause | scope-gap | 104-fix-subdirectory-urls | AGENTS.md |
 | [SF-071](./071-same-cause-grep-not-extended-to-prompt-templates.md) | Same-cause grep for the link instruction stopped at the shared prompts | scope-gap | 104-fix-subdirectory-urls | Not yet |
 | [SF-072](./072-error-rule-applied-to-two-of-three-scripts.md) | "Throw when the URL is missing" decided for two scripts, left out for the third | scope-gap | 104-fix-subdirectory-urls | Not yet |
+| [SF-073](./073-secret-leak-audit-stopped-at-request-log.md) | Secret-leak audit stopped at the request log and put the SQL log filter out of scope | scope-gap | 107-filter-secret-params-log | Not yet |

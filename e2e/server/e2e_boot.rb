@@ -47,9 +47,6 @@ Rails.application.configure do
   config.logger = ActiveSupport::Logger.new(File.join(E2E_RUN_DIR, "log", "redmine.log"))
   config.secret_key_base = SecureRandom.hex(64)
   config.active_record.dump_schema_after_migration = false
-  # The model profile form posts its API key as "access_key", which Redmine's
-  # own list does not match (R-009 point 2).
-  config.filter_parameters << :access_key
   config.to_prepare do
     Attachment.storage_path = File.join(E2E_RUN_DIR, "files")
     Attachment.thumbnails_storage_path = File.join(E2E_RUN_DIR, "thumbnails")

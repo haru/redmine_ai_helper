@@ -256,3 +256,5 @@ A concrete, checkable rule to apply when generating future code.
 | [CRF-170](./170-wiki-completion-endpoint-missing-guard.md) | Wiki completion posted to `undefined` when `config.endpoint` was missing | error-handling | Local AI review | Not yet |
 | [CRF-171](./171-backstory-link-instruction-without-root-path.md) | Two agent backstories still told the LLM to start links with "/" | edge-case | Local AI review | Not yet |
 | [CRF-172](./172-adr-and-comments-diverged-from-research-and-code.md) | ADR-088 and several comments did not match research, code or each other | doc-comment | Local AI review | Not yet |
+| [CRF-173](./173-secret-filter-docs-overstated-scope.md) | Secret log filter docs overstated what the filters cover (MySQL SQL text, core parameters) | doc-comment | Local AI review | Not yet |
+| [CRF-174](./174-secret-filter-test-teardown-and-contract-gaps.md) | Secret filter tests had a nil-absorbing `&.`, a single-failure teardown and a half-tested contract | test-gap | Local AI review | Not yet |
