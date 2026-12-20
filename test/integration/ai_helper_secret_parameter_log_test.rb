@@ -164,8 +164,11 @@ class AiHelperSecretParameterLogTest < Redmine::IntegrationTest
       yield
       io.string
     ensure
-      ActionController::Base.logger = saved_action_controller
-      ActiveRecord::Base.logger = saved_active_record
+      begin
+        ActionController::Base.logger = saved_action_controller
+      ensure
+        ActiveRecord::Base.logger = saved_active_record
+      end
     end
   end
 

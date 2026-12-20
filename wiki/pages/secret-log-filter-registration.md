@@ -7,7 +7,7 @@ updated: 2026-12-20
 
 # Secret Log Filter Registration
 
-The plugin registers `%i[access_key api_key]` in two Rails filter lists so API keys never reach the Redmine log (ADR-089, GHSA-wrrm-62r6-qjpj, S083).
+The plugin registers `%i[access_key api_key]` in two Rails filter lists so API keys stay out of three log paths — the request log "Parameters:" line, the SQL log bind values and `#inspect` (ADR-089, GHSA-wrrm-62r6-qjpj, S083).
 
 ## Why the plugin must do it
 
@@ -25,7 +25,14 @@ Redmine core filters only `:password, :salt, :token, :twofa_totp_key, /\Akey\z/`
 - `config.filter_parameters`: `concat(PATTERNS - list)` — in place, only missing entries.
 - `ActiveRecord::Base.filter_attributes`: assign `filter_attributes | PATTERNS`.
 
-`init.rb` runs inside `to_prepare` (boot plus every development reload), so only-missing appends keep the lists from growing. The list is hard-coded, not configurable. Symbols compile to unanchored regexps, so the match is partial — the same way core's `:token` hides `max_tokens` — and parameters of other plugins containing these words are filtered too, which is intended; Redmine core has no request parameter whose name contains them (S083).
+`init.rb` runs inside `to_prepare` (boot plus every development reload), so only-missing appends keep the lists from growing. The list is hard-coded, not configurable. Symbols compile to unanchored regexps, so the match is partial — the same way core's `:token` hides `max_tokens` — and parameters of other plugins containing these words are filtered too, which is intended; Redmine core's admin settings forms post `settings[sys_api_key]` and `settings[mail_handler_api_key]`, which are now hidden in the request log as well (S083).
+
+## Scope limits (S083)
+
+- SQL log: only bind values are filtered. `mysql2` and `trilogy` default to `prepared_statements: false`, so Rails writes values into the SQL text (`SubstituteBinds`) and a debug-level log still holds a saved key. Use the production default log level `info` or set `prepared_statements: true` in `config/database.yml`. Masking the literals through a `LogSubscriber` patch was rejected by the user.
+- Not covered: exception messages, the plugin's own `ai_helper_logger`, HTTP client debug output.
+- `#inspect` uses the model class's own filter list; a model that sets its own `filter_attributes` does not inherit the patterns (no Redmine core or plugin model does today).
+- Precondition: Redmine does not call `load_defaults`, so `config.precompile_filter_parameters` is unset. If enabled, Rails would replace the list's entries with one compiled Regexp and the Symbols would be appended again after each reload (filtering still works). "Once each" holds per Symbol entry.
 
 ## Alternatives rejected (S083)
 

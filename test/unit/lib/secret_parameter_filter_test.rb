@@ -10,11 +10,14 @@ class SecretParameterFilterTest < ActiveSupport::TestCase
   # contexts of this file that must run without a manual install (CRF-164).
   def setup
     @saved_filter_parameters = Rails.application.config.filter_parameters.dup
-    @saved_filter_attributes = ActiveRecord::Base.filter_attributes&.dup
+    @saved_filter_attributes = ActiveRecord::Base.filter_attributes.dup
   end
 
+  # Restores both lists; the second restore runs even when the first raises
+  # (CRF-110).
   def teardown
     Rails.application.config.filter_parameters.replace(@saved_filter_parameters)
+  ensure
     ActiveRecord::Base.filter_attributes = @saved_filter_attributes
   end
 
@@ -25,10 +28,10 @@ class SecretParameterFilterTest < ActiveSupport::TestCase
       parameters = Rails.application.config.filter_parameters
       attributes = ActiveRecord::Base.filter_attributes
 
-      assert_equal(1, parameters.count { |entry| entry == :access_key })
-      assert_equal(1, parameters.count { |entry| entry == :api_key })
-      assert_equal(1, attributes.count { |entry| entry == :access_key })
-      assert_equal(1, attributes.count { |entry| entry == :api_key })
+      assert_equal(1, parameters.count(:access_key))
+      assert_equal(1, parameters.count(:api_key))
+      assert_equal(1, attributes.count(:access_key))
+      assert_equal(1, attributes.count(:api_key))
     end
   end
 
@@ -36,11 +39,8 @@ class SecretParameterFilterTest < ActiveSupport::TestCase
     setup do
       RedmineAiHelper::SecretParameterFilter.install
       @first_parameters = Rails.application.config.filter_parameters
-      @first_attributes = ActiveRecord::Base.filter_attributes
-      @first_access_key_count = @first_parameters.count { |entry| entry == :access_key }
-      @first_api_key_count = @first_parameters.count { |entry| entry == :api_key }
+      @first_attributes = ActiveRecord::Base.filter_attributes.dup
       @first_size = @first_parameters.size
-      @first_attributes_size = @first_attributes.size
       RedmineAiHelper::SecretParameterFilter.install
     end
 
@@ -51,15 +51,14 @@ class SecretParameterFilterTest < ActiveSupport::TestCase
 
       assert_same @first_parameters, parameters
       assert_equal @first_size, parameters.size
-      assert_equal(@first_access_key_count, parameters.count { |entry| entry == :access_key })
-      assert_equal(@first_api_key_count, parameters.count { |entry| entry == :api_key })
+      assert_equal(1, parameters.count(:access_key))
+      assert_equal(1, parameters.count(:api_key))
     end
 
     should "leave the filter attribute list unchanged" do
       attributes = ActiveRecord::Base.filter_attributes
 
       assert_equal @first_attributes, attributes
-      assert_equal @first_attributes_size, attributes.size
     end
   end
 
@@ -110,6 +109,13 @@ class SecretParameterFilterTest < ActiveSupport::TestCase
     should "hide the access key in #inspect" do
       assert_not_includes @profile.inspect, "sk-inspect-unique-42"
       assert_includes @profile.inspect, "[FILTERED]"
+    end
+
+    should "hide the vector search api key in AiHelperSetting#inspect" do
+      setting = AiHelperSetting.new(vector_search_api_key: "qdrant-inspect-unique-9")
+
+      assert_not_includes setting.inspect, "qdrant-inspect-unique-9"
+      assert_includes setting.inspect, "[FILTERED]"
     end
 
     should "hide a matching attribute name through the inspection filter" do
