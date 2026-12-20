@@ -2,14 +2,14 @@
 title: Testing Classic Scripts via Dynamic Import
 type: decision
 sources: [S024]
-updated: 2026-08-22
+updated: 2026-12-16
 ---
 
 # Testing Classic Scripts via Dynamic Import
 
 ## Constraint
 
-The 12 files under `assets/javascripts/` load via `javascript_include_tag` as
+At feature 046 the 12 files under `assets/javascripts/` loaded via `javascript_include_tag` as
 plain browser scripts, outside any module system. The feature must not
 require a build step or change this loading, so `export`/`import` can never
 be added to production code (S024).
@@ -46,7 +46,7 @@ needed a new trailing line to keep exposing their global:
 `ai_helper_chat_settings.js`, and `ai_helper.js`. The other 8 already exposed
 what they needed (S024).
 
-`ai_helper.js`'s one `var` (line 934, `var ai_helper = new AiHelper();`)
+`ai_helper.js`'s one `var` (`var ai_helper = new AiHelper();`)
 became:
 
 ```js
@@ -63,6 +63,8 @@ broken any `window.ai_helper`-qualified reference — none were found, but
 scripts evaluated dynamically via `innerHTMLwithScripts` could plausibly use
 that form. `window.ai_helper = ...` resolves identically to the original
 `var` from both a bare identifier and `window.ai_helper` (S024).
+
+> **Update (checked against the code 2026-12-16)**: `assets/javascripts/` now holds 36 files in feature subdirectories, and `ai_helper.js` lives at `assets/javascripts/chat/ai_helper.js`, where `window.ai_helper = new AiHelper();` is in place (S024). The numbers 12 / 4 / 8 above describe the state at feature 046.
 
 ## Rejected alternatives
 

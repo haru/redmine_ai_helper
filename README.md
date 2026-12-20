@@ -33,6 +33,7 @@
   - [Role and Permission Settings](#role-and-permission-settings)
   - [Project-specific Settings](#project-specific-settings)
   - [Data Access Policy](#data-access-policy)
+  - [API Keys in Log Files](#api-keys-in-log-files)
 - [⚙️ Advanced Configuration](#️-advanced-configuration)
   - [Nginx Reverse Proxy Settings](#nginx-reverse-proxy-settings)
   - [MCP Server Settings](#mcp-server-settings)
@@ -424,6 +425,10 @@ AI Helper never reads or writes more than the requesting user's own Redmine perm
 - **Module-enabled projects only, by default**: Even if the user has Redmine permission for a project, AI Helper does not access that project's data unless the AI Helper module is enabled there. If you have a project whose content must never be sent to the LLM, simply leave the AI Helper module disabled for it — that project is excluded automatically.
 - **Optional cross-project access**: Administrators can enable **"Target all projects"** on the general tab of the AI Helper settings page. Once enabled, AI Helper can also read and update data in projects where the AI Helper module is disabled, as long as the requesting user has the necessary Redmine permissions there. This is useful for instances where sending all project data to the LLM is acceptable and cross-project questions (e.g., "list overdue issues across all projects") are desired. This setting is off by default; enabling it does not change which projects show the AI Helper chat form or other UI — that continues to depend solely on the module setting.
 
+## API Keys in Log Files
+
+AI Helper 3.14.1 and earlier wrote the API keys you enter in the admin screens — the model profile API key and the Qdrant (vector search) API key — to the Redmine log in plain text: in the request log "Parameters:" line for every request that submitted them, and in the SQL log when the log level is debug (Redmine's development and test default; the production default is info). Administrators who entered keys with those versions should rotate them at the provider (LLM service or Qdrant) and delete or redact old log files, including copies in log aggregation services and backups. In releases that include this fix, the plugin registers log filters for these keys, so newly entered keys appear as `[FILTERED]` in the request log "Parameters:" line and in the SQL log bind values. Redmine's own `sys_api_key` and `mail_handler_api_key` settings are hidden by the same filter. **Limitation:** on MySQL (`mysql2`/`trilogy`), Rails writes values into the SQL text by default (`prepared_statements: false`), which the filter cannot reach, so at log level debug a saved key can still appear in the SQL log. Keep the production log level at `info`, or set `prepared_statements: true` in `config/database.yml`. Exception messages and the plugin's own log are not covered either.
+
 # ⚙️ Advanced Configuration
 
 ## Nginx Reverse Proxy Settings
@@ -693,6 +698,8 @@ langfuse:
   secret_key: "sk-lf-************"
   endpoint: https://us.cloud.langfuse.com # Change this to match your environment
 ```
+
+If sending to Langfuse fails (for example an error response or a timeout), the result of the AI feature is not affected. The failure is written to the plugin log as an error, and nothing more is recorded in Langfuse for that request. The next request tries again. This covers the sends made while a request is processed. The Langfuse library also sends in the background every 60 seconds and when the process exits; a failure there is not written to the plugin log (only to the library's own log when `debug` is enabled), and a failure at exit can make the process end with a non-zero status.
 
 # 🔒 Running Without External Communication
 

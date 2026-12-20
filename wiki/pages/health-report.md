@@ -1,8 +1,8 @@
 ---
 title: Project Health Report
 type: component
-sources: [S002, S003, S011, S038, S049, S050, S051, S054, S079]
-updated: 2026-12-12
+sources: [S002, S003, S011, S038, S049, S050, S051, S054, S079, S082]
+updated: 2026-12-16
 ---
 
 # Project Health Report
@@ -79,6 +79,7 @@ a user with more permissions stays readable by users with fewer.
 
 ## Related
 
+- The history refresh requests a server-generated URL (`data-history-url`), correct under a subdirectory deployment: [Browser Requests Use Server-Generated URLs](./browser-requests-server-generated-urls.md) (S082).
 - [Health Report Charts](./health-report-charts.md) ·
   [Multi-Agent Architecture](./multi-agent-architecture.md) ·
   [Tool System](./tool-system.md) · [Think Model](./think-model.md) ·

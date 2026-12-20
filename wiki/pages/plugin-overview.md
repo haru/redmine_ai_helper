@@ -1,8 +1,8 @@
 ---
 title: Plugin Overview
 type: concept
-sources: [S002, S003, S005, S013, S014, S033, S036, S042, S043, S044, S074]
-updated: 2026-12-10
+sources: [S002, S003, S005, S013, S014, S033, S036, S042, S043, S044, S074, S081, S082]
+updated: 2026-12-16
 ---
 
 # Plugin Overview
@@ -56,6 +56,7 @@ over RubyLLM (S002, S005). This page is the hub linking the wiki's topic pages.
   off) can let data access reach module-disabled projects too, via standard
   Redmine permissions — UI display and chat-gateway entry stay module-gated
   either way (S033).
+- **Subdirectory deployment** (e.g. `/redmine`): browser requests use ERB-generated URLs and prompts carry the root path from `RAILS_RELATIVE_URL_ROOT` — see [Browser Requests Use Server-Generated URLs](./browser-requests-server-generated-urls.md) and [Root Path in LLM Link Instructions](./subdirectory-llm-link-root-path.md) (S082).
 - **Deployment note**: behind Nginx, SSE streaming needs specific proxy
   settings — see [Nginx SSE Proxy](./nginx-sse-proxy.md) (S002).
 
@@ -63,6 +64,9 @@ over RubyLLM (S002, S005). This page is the hub linking the wiki's topic pages.
 
 - **[Finding Row-Order Dependent Tests](./row-order-dependent-tests.md)** — how
   to expose tests that rely on unordered query results (S074).
+- **[E2E Redmine Isolation](./e2e-redmine-isolation.md)** and
+  **[E2E Test Execution Model](./e2e-test-execution-model.md)** — the local
+  Playwright suite against real LLM providers (S081).
 
 ## Caveat
 

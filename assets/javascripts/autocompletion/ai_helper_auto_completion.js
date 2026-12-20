@@ -362,19 +362,9 @@ class AiHelperAutoCompletion {
   }
 
   /**
-   * Try to get project_identifier from the URL for new-issue forms.
-   * @returns {string|null} The project identifier segment of the URL, or null if absent.
-   */
-  getProjectIdentifierFromUrl() {
-    const urlMatch = window.location.pathname.match(/\/projects\/([^/]+)/);
-    return urlMatch ? urlMatch[1] : null;
-  }
-
-  /**
    * Build the default completion request body: the text, cursor position and
    * `context_type`, plus `journal_id` for a posted comment's edit form and
-   * project_id/project_identifier for new-issue forms. Split out of
-   * callCompletionAPI to keep it under ESLint's max-depth limit.
+   * project_id for new-issue forms.
    * @param {string} text - The full textarea text.
    * @param {number} cursorPosition - The cursor offset within `text`.
    * @returns {object} The JSON-serializable request body.
@@ -393,17 +383,14 @@ class AiHelperAutoCompletion {
       requestBody.journal_id = this.options.journalId;
     }
 
-    // For new issues, try to get project_id from form or URL
+    // For new issues, send the project selected in the form. The server
+    // (AiHelperController#suggest_completion) takes the project from the route
+    // and does not read this value; it is kept as before (spec FR-011).
     if (this.options.endpoint.includes('/new/')) {
       const projectSelect = document.querySelector('#issue_project_id');
       const projectId = projectSelect ? projectSelect.value : null;
       if (projectId) {
         requestBody.project_id = projectId;
-      } else {
-        const projectIdentifier = this.getProjectIdentifierFromUrl();
-        if (projectIdentifier) {
-          requestBody.project_identifier = projectIdentifier;
-        }
       }
     }
 

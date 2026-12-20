@@ -392,6 +392,103 @@ setting.save!
 
 require_relative "support/connection_errors"
 
+module RedmineAiHelper
+  module TestSupport
+    # Makes a real Langfuse client fail (or succeed) at the HTTP boundary, so
+    # the gem's own send path runs (specs/103 research.md R-008).
+    module LangfuseSendFailures
+      # Every Langfuse.configuration field a test can change, directly or
+      # through LangfuseWrapper#initialize.
+      LANGFUSE_CONFIG_FIELDS = %i[public_key secret_key host debug batch_size].freeze
+
+      # Registers #restore_langfuse as a teardown of the including test case.
+      # @param base [Class] the test case class
+      def self.included(base)
+        base.teardown(:restore_langfuse)
+      end
+
+      # Stands in for the plugin logger of LangfuseWrapper and keeps the error lines.
+      class ErrorLog
+        attr_reader :errors
+
+        def initialize
+          @errors = []
+        end
+
+        def error(message)
+          errors << message
+        end
+      end
+
+      # The requests the Langfuse client sent since the last stub_langfuse_http.
+      attr_reader :langfuse_requests
+
+      # Configures Langfuse, turns the wrapper on (it is off in the test
+      # environment), stops the client's periodic flush thread (it would drain
+      # the queue at any moment) and stubs the HTTP request of the client.
+      # @param response [Symbol, String, Exception, Class] see #stub_langfuse_http
+      # @param batch_size [Integer] the number of queued events that triggers a send
+      # @param endpoint [String] the configured Langfuse endpoint
+      # @return [ErrorLog] receives the wrapper's error lines
+      def enable_langfuse(response: :gone, batch_size: 1, endpoint: "http://langfuse.test")
+        @saved_langfuse_config ||= LANGFUSE_CONFIG_FIELDS.index_with { |field| Langfuse.configuration.public_send(field) }
+        Langfuse::Client.instance.flush_thread&.kill&.join
+        Langfuse::Client.instance.events.clear
+        RedmineAiHelper::Util::ConfigFile.stubs(:load_config).returns(
+          { langfuse: { public_key: "pk-test", secret_key: "sk-test", endpoint: endpoint } }
+        )
+        RedmineAiHelper::LangfuseUtil::LangfuseWrapper.any_instance.stubs(:enabled?).returns(true)
+        log = ErrorLog.new
+        RedmineAiHelper::LangfuseUtil::LangfuseWrapper.any_instance.stubs(:ai_helper_logger).returns(log)
+        Langfuse.configuration.batch_size = batch_size
+        stub_langfuse_http(response)
+        log
+      end
+
+      # Sets how the Langfuse server answers from now on and restarts the
+      # request count.
+      # @param response [Symbol, String, Exception, Class] :gone (410),
+      #   :success (200), a String (200 with that body) or an exception to raise
+      def stub_langfuse_http(response)
+        requests = (@langfuse_requests = [])
+        expectation = Net::HTTP.any_instance.stubs(:request).with do |request|
+          requests << request
+          true
+        end
+        case response
+        when :gone then expectation.returns(Net::HTTPGone.new("1.1", "410", "Gone"))
+        when :success then expectation.returns(langfuse_ok_response("{}"))
+        when String then expectation.returns(langfuse_ok_response(response))
+        when Exception then expectation.raises(response)
+        when Class
+          raise ArgumentError, "not an exception class: #{response}" unless response <= Exception
+
+          expectation.raises(response)
+        else raise ArgumentError, "unknown Langfuse response: #{response.inspect}"
+        end
+      end
+
+      # Restores the Langfuse configuration and drops the queued events. Runs as
+      # a teardown of every including test case (see .included).
+      def restore_langfuse
+        return unless @saved_langfuse_config
+
+        @saved_langfuse_config.each { |field, value| Langfuse.configuration.public_send("#{field}=", value) }
+        Langfuse::Client.instance.events.clear
+        @saved_langfuse_config = nil
+      end
+
+      private
+
+      def langfuse_ok_response(body)
+        response = Net::HTTPOK.new("1.1", "200", "OK")
+        response.stubs(:body).returns(body)
+        response
+      end
+    end
+  end
+end
+
 # Helpers for the issue content analysis (journal note order) tests.
 module IssueContentAnalysisHelper
   # Creates a journal with a note on an issue.
@@ -463,3 +560,37 @@ module IssueVisibilityTestHelper
   end
 end
 ActiveSupport.on_load(:active_support_test_case) { include IssueVisibilityTestHelper }
+
+# Runs a block as if Redmine were deployed under a subdirectory such as
+# "/redmine": it sets both Redmine::Utils.relative_url_root and the route
+# helpers' script_name, and puts both back exactly as they were (a nil root
+# stays nil, an absent script_name key stays absent) when the block ends,
+# even on error. The script_name is restored even if restoring the root raises.
+module RelativeUrlRootTestHelper
+  # @param prefix [String] the subdirectory prefix; must start with "/" and not end with "/"
+  # @yield the code to run under the prefix
+  # @return [Object] the block's value
+  # @raise [ArgumentError] when prefix is not such a String
+  def with_relative_url_root(prefix)
+    unless prefix.is_a?(String) && prefix.start_with?("/") && !prefix.end_with?("/")
+      raise ArgumentError, "prefix must be a String starting with '/' and not ending with '/', got #{prefix.inspect}"
+    end
+
+    route_options = Rails.application.routes.default_url_options
+    original_root = ActionController::Base.relative_url_root
+    had_script_name = route_options.key?(:script_name)
+    original_script_name = route_options[:script_name]
+    begin
+      Redmine::Utils.relative_url_root = prefix
+      route_options[:script_name] = prefix
+      yield
+    ensure
+      begin
+        Redmine::Utils.relative_url_root = original_root
+      ensure
+        had_script_name ? route_options[:script_name] = original_script_name : route_options.delete(:script_name)
+      end
+    end
+  end
+end
+ActiveSupport.on_load(:active_support_test_case) { include RelativeUrlRootTestHelper }

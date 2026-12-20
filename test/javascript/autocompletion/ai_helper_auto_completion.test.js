@@ -1129,6 +1129,7 @@ describe("AiHelperAutoCompletion explicit checkbox/container options (085)", () 
 
 describe("AiHelperAutoCompletion request body: context_type / journal_id (085 US2)", () => {
   afterEach(() => {
+    window.history.replaceState({}, "", "/");
     document.body.innerHTML = "";
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
@@ -1156,6 +1157,61 @@ describe("AiHelperAutoCompletion request body: context_type / journal_id (085 US
     const body = requestBody({ contextType: "note" });
     expect(body).not.toHaveProperty("journal_id");
     expect(body.context_type).toBe("note");
+  });
+
+  describe("new-issue project (FR-011)", () => {
+    const NEW_ENDPOINT = "/redmine/projects/p1/ai_helper/issues/new/suggest_completion";
+
+    function addProjectSelect(value) {
+      const select = document.createElement("select");
+      select.id = "issue_project_id";
+      const option = document.createElement("option");
+      option.value = value;
+      select.appendChild(option);
+      select.value = value;
+      document.body.appendChild(select);
+    }
+
+    it("sends no project key when no project is selected, whatever the page URL is", () => {
+      window.history.replaceState({}, "", "/redmine/projects/other/projects/p1/issues/new");
+
+      const body = requestBody({ contextType: "description", endpoint: NEW_ENDPOINT });
+
+      expect(body).not.toHaveProperty("project_identifier");
+      expect(body).not.toHaveProperty("project_id");
+    });
+
+    it("sends project_id when a project is selected", () => {
+      addProjectSelect("7");
+
+      const body = requestBody({ contextType: "description", endpoint: NEW_ENDPOINT });
+
+      expect(body.project_id).toBe("7");
+      expect(body).not.toHaveProperty("project_identifier");
+    });
+
+    it("sends neither project key for an endpoint without /new/", () => {
+      addProjectSelect("7");
+      window.history.replaceState({}, "", "/projects/p1/issues/1");
+
+      const body = requestBody({ contextType: "note", endpoint: "/projects/p1/ai_helper/issues/1/suggest_completion" });
+
+      expect(body).not.toHaveProperty("project_id");
+      expect(body).not.toHaveProperty("project_identifier");
+    });
+
+    it("keeps the other body fields", () => {
+      const body = requestBody({ contextType: "description", endpoint: NEW_ENDPOINT });
+
+      expect(body).toEqual({ text: "some text", cursor_position: 3, context_type: "description" });
+    });
+
+    it("no longer has getProjectIdentifierFromUrl", () => {
+      const dom = createTextareaDOM("description");
+      const completion = new window.AiHelperAutoCompletion(dom.textarea, { contextType: "description" });
+
+      expect(completion.getProjectIdentifierFromUrl).toBeUndefined();
+    });
   });
 
   it("keeps customRequestData authoritative (Wiki path unchanged)", () => {

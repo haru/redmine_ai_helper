@@ -1,7 +1,7 @@
 ---
 title: AI Chat Sidebar
 type: component
-sources: [S013, S044, S049, S058, S062, S067]
+sources: [S013, S038, S044, S049, S058, S062, S067]
 updated: 2026-12-08
 ---
 

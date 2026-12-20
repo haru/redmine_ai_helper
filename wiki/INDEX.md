@@ -51,6 +51,11 @@ page files, not here.
 - [Chat Popup Design Decisions](./pages/chat-popup-design-decisions.md) — ADR-064: why the sidebar element is moved not cloned, the storage split, z-index, Pointer Events, and every rejected alternative.
 - [Redmine 6 Fallbacks for Open Color Variables](./pages/redmine-6-open-color-fallbacks.md) — ADR-072: why the popup/Apply button went transparent on Redmine 6, the mandatory `var(--oc-*, fallback)` rule, and its test.
 - [Activity event_url as a Path](./pages/activity-event-url-path.md) — ADR-082: why `list_project_activities` returns `event_url` as a path string, the routing-error message and `acts_as_event` gotchas, how to test an undefined binary column, rejected alternatives.
+- [Langfuse Send Failures](./pages/langfuse-send-failures.md) — ADR-086: why a failed send no longer replaces the AI result, the rescued exception list, what stays outside the guard (flush thread, `at_exit`), test gotcha, rejected alternatives.
+- [E2E Redmine Isolation](./pages/e2e-redmine-isolation.md) — ADR-087: why the Playwright E2E Redmine runs in `development` with every write moved into `e2e/.run/`, puma lifecycle, rejected alternatives, and the unisolated `config/ai_helper/` gotcha.
+- [Browser Requests Use Server-Generated URLs](./pages/browser-requests-server-generated-urls.md) — ADR-088 (#611): history, assignee and wiki-completion URLs come from ERB route helpers via data attributes, missing attribute throws, `params[:id]` as page name, FR-007 audit, rejected alternatives.
+- [Root Path in LLM Link Instructions](./pages/subdirectory-llm-link-root-path.md) — ADR-088: LLM links lost the `/redmine` prefix; `root_path` (`home_path`) in the prompts, 8-feature verification, `relative_url_root` gotcha, rejected rewrites.
+- [Secret Log Filter Registration](./pages/secret-log-filter-registration.md) — ADR-089 (GHSA-wrrm-62r6-qjpj): `SecretParameterFilter.install` adds `access_key`/`api_key` in place to `config.filter_parameters` and `ActiveRecord::Base.filter_attributes` from `init.rb`; the env_config memoization and copy-once mechanics, partial-match scope, rejected alternatives.
 
 ## component
 - [Chat Channel Gateway Architecture](./pages/chat-channel-gateway-architecture.md) — core + adapters structure, capability declaration, and gateway operational model.
@@ -68,6 +73,7 @@ page files, not here.
 - [Chat Popup](./pages/chat-popup.md) — the sidebar chat moved into a fixed, movable, resizable popup: storage split, layout rules, pending marker, fold-state guarantee
 - [Chat Popup Layout & Gotchas](./pages/chat-popup-layout-and-gotchas.md) — split from [chat-popup.md](./pages/chat-popup.md) to stay under the 600-word cap.
 - [Issue AI Features](./pages/issue-ai-features.md) — `IssueReadAgent` summarization/caching, reply drafts, sub-issues, assignee suggestion, duplicate check, and inline completion.
+- [Issue Inline Completion](./pages/issue-inline-completion.md) — inline completion overlay, typing-time request constraints, comment edit form and re-render resilience pointers; split from [issue-ai-features.md](./pages/issue-ai-features.md).
 - [Issue Form Re-render Resilience](./pages/issue-form-rerender-resilience.md) — how the issue form aids re-attach after Redmine re-renders `#all_attributes`: per-render registry, release of detached renders, failure handling, notes aids and project conditions (ADR-073); split from [issue-ai-features.md](./pages/issue-ai-features.md).
 - [Inline Completion Request Flow](./pages/inline-completion-request-flow.md) — AbortController cancellation, no-change suppression, debounce-timer clearing, and where the autocompletion settings are read and validated.
 - [Inline Completion Settings](./pages/inline-completion-settings.md) — `ConfigFile.autocompletion_settings` validation, defaults and boot-time YAML behaviour (split from the request flow page).
@@ -95,6 +101,7 @@ page files, not here.
 - [Version Write Tools](./pages/version-write-tools.md) — feature 068: `create_version`/`update_version`/`delete_version`, `capable_version_props`, permissions on the version's own project, delete rules, update semantics.
 - [Project Management Tools](./pages/project-management-tools.md) — feature 084: project/module/tracker/member/category tools, where they reject instead of dropping, `ai_helper` on creation, extended `project_members`.
 - [Time Entry Listing](./pages/time-entry-listing.md) — feature 090: `list_time_entries` selection rules, result limit and totals, and closed projects (ADR-075).
+- [E2E Test Execution Model](./pages/e2e-test-execution-model.md) — serial provider order, env-var selection, `Provider#complete` call recording with Base/Think assertions, and how E2E stays out of Vitest/ESLint.
 
 ## reference
 - [Chat History APIs](./pages/chat-history-apis.md) — Slack/Discord message-retrieval APIs, scopes, display-name resolution, exclusion rules.

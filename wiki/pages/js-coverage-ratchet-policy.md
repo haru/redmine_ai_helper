@@ -2,7 +2,7 @@
 title: JavaScript Coverage Ratchet Policy
 type: decision
 sources: [S024, S025]
-updated: 2026-08-22
+updated: 2026-12-16
 ---
 
 # JavaScript Coverage Ratchet Policy
@@ -14,6 +14,8 @@ raised as each rollout stage adds tests and never lowered. Enforcement is PR
 review plus `git blame` on that line — no separate threshold file and no
 external service, so the record and its history live in the same place as
 the code (S024).
+
+> **Update (checked against `vitest.config.js` 2026-12-16)**: the ratchet has since been raised well past the target; `coverage.thresholds.lines` is 97 with `perFile: false`. Read the current value from the config, not from this page (S024).
 
 ## Provider and scope
 
@@ -36,7 +38,7 @@ and coverage to `assets/javascripts/**` guards against this twice (S024).
 
 ## Why 90%, not Ruby's 95%
 
-The target is 90% lines, deliberately different from the Ruby constitution's
+The 90% lines target set at the start, deliberately different from the Ruby constitution's
 95%. This is recorded as an accepted Complexity Tracking deviation: the two
 suites are never merged (Ruby's coverage/ measurement and rules are
 unchanged), and JS carries a higher share of DOM-wiring code where pushing

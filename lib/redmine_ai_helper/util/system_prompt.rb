@@ -21,7 +21,8 @@ module RedmineAiHelper
       def fixed_prompt
         @fixed_prompt ||= RedmineAiHelper::Util::PromptLoader.load_template("leader_agent/system_prompt").format(
           lang: I18n.t(:general_lang_name),
-          additional_system_prompt: AiHelperSetting.find_or_create.additional_instructions
+          additional_system_prompt: AiHelperSetting.find_or_create.additional_instructions,
+          root_path: Rails.application.routes.url_helpers.home_path
         )
       end
 

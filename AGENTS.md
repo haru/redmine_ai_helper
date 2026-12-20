@@ -54,11 +54,24 @@ a ratchet: it only ever increases, tracked toward 90%. See
 [docs/javascript_quality_tooling.md](docs/javascript_quality_tooling.md) and
 [ADR-023](docs/adr/023-javascript-coverage-ratchet-policy.md).
 
+Playwright E2E tests (local only, real LLM API calls, see
+[docs/e2e_testing.md](docs/e2e_testing.md) and ADR-087) run from the **plugin
+directory** and are not part of `npm test`, `npm run lint` or the regression
+check:
+
+```bash
+npm run e2e                  # harness tests, then the selected provider x feature scenarios
+npm run e2e:harness          # unit tests of e2e/lib/* only (no server, no LLM)
+npm run e2e:harness:ruby     # Ruby test of the LLM call recorder (no server, no LLM)
+npm run e2e:lint             # ESLint over e2e/ (npm run lint ignores e2e/)
+E2E_PROVIDER=openai E2E_FEATURE=4 npm run e2e   # run one scenario while developing
+```
+
 ## Specification & Design Reference
 - **Design docs in `specs/` are AUTHORITATIVE and MANDATORY** — never deviate without explicit user approval
 - For existing feature specifications and architectural decisions, consult `wiki/INDEX.md`
 - Before a spec states how existing code or an external API behaves (timing, status/error codes, idempotency), read that code or the official docs in the same step and cite it; write "not documented" when the docs are silent, and never design an ignored-error rule around an undocumented response (SF-008, SF-009)
-- When a bug's cause is in a shared code path, grep every caller of that path in the same step and check each one for the same defect; never write a caller as "must not change" until it is confirmed unaffected — include affected callers or ask the user about scope (SF-003, SF-007, SF-015)
+- When a bug's cause is in a shared code path, grep every caller of that path in the same step and check each one for the same defect; never write a caller as "must not change" until it is confirmed unaffected — include affected callers or ask the user about scope (SF-003, SF-007, SF-015); when the spec names a cause that is a repeated pattern in separate code rather than one shared path (e.g. reading `location.pathname` to find the project), grep for that pattern too and list every hit in the spec as in or out of scope (SF-070)
 - When a change adds an exception to a shared code path, read how each caller up to the entry point handles it; a `rescue StandardError` / `rescue => e` around the call counts as affected (CRF-069, SF-029)
 - Before a spec says an element or UI state (table striping, a disabled/selected/error state, etc.) looks "like Redmine's existing X", grep Redmine's stylesheets for that element or state and name the selector in the spec; when none exists, ask the user instead of writing it as a requirement (SF-017, SF-018). When a clarification answer rejects a proposed behaviour, do not add a different behaviour the user did not choose without confirming it (SF-018); when writing a chosen option into the spec, do not extend it to override a permission or validation the option did not mention (SF-039)
 - When a spec cites a Redmine screen as the standard for a permission check, grep Redmine's app/ for every view (HTML and API) and controller that renders the same value, name the check each uses, and ask the user when they differ (SF-059)
@@ -139,7 +152,7 @@ Agents expose tools by overriding `available_tool_providers` to return an array 
 - Write comments in English
 - Logging: mixin `RedmineAiHelper::Logger`, use `ai_helper_logger` — **never** `Rails.logger`
 - Error handling: **NEVER implement fallback error handling**. Let errors surface immediately. No silent continues.
-- A `rescue` that turns failures into a result value (a "failed" flag, an error response) lists the error classes the external call can raise (API, network, parse) — never `StandardError` — and wraps only that call. Specs and contracts that prescribe such a rescue name the classes too. A value returned across an adapter or plugin boundary is checked with `is_a?` where it is first used, and a violation raises. A log line for a failed operation on a created resource names that resource's id (CRF-014, CRF-022, SF-010)
+- A `rescue` that turns failures into a result value (a "failed" flag, an error response) lists the error classes the external call can raise (API, network, parse) — never `StandardError` — and wraps only that call. Specs and contracts that prescribe such a rescue name the classes too. A value returned across an adapter or plugin boundary is checked with `is_a?` where it is first used, and a violation raises. A log line for a failed operation on a created resource names that resource's id (CRF-014, CRF-022, SF-010) The class list is taken from the library's source: grep the call's request and response code for every `raise` and check each class's ancestors, including malformed responses (SF-063).
 - A method that returns a union is consumed with `case`/`when` over every member and an `else` that raises. Data read back from the database or a file is boundary input: validate its element types (CRF-050)
 - A teardown that releases several independent resources runs every release even when an earlier one throws, collects the errors and rethrows them after the last release (`AggregateError` for more than one); its test makes one release throw and asserts every other resource was released (CRF-110)
 - Value objects validate their documented invariants in `initialize` and raise `ArgumentError`. A method documented to accept a type union branches on the types explicitly and raises on anything else — do not let `to_s` or `&.` absorb unexpected values (CRF-003, CRF-009)
@@ -154,6 +167,7 @@ Agents expose tools by overriding `available_tool_providers` to return an array 
 - A guard that joins conditions with `&&` gets one test per condition in which only that condition is false; a mapping table that renames keys gets a test for every renamed entry (CRF-130)
 - Before writing role/member setup in a test, grep `test/test_helper.rb` and extend the shared helper with a keyword instead of adding lines after it (CRF-122, CRF-127, CRF-132)
 - Before declaring a constant or list in a test, grep the test directory for it; when a second file needs it, define it in `test/test_helper.rb` (CRF-140)
+- A shared test helper that changes global state registers its own teardown when included, and raises on inputs outside the types it documents, with a test for each raise (CRF-164)
 - Framework: `shoulda` (context/should blocks) + `mocha` (mocking external servers only)
 - Test fixtures: `test/model_factory.rb` (FactoryBot)
 - Test structure: `test/unit/` (models, agents, tools), `test/unit/lib/` (lib classes), `test/functional/` (controllers), `test/integration/` (API)
@@ -201,7 +215,7 @@ Agents expose tools by overriding `available_tool_providers` to return an array 
 - All docs/ content in English
 - ADRs are **append-only** — add new ones to supersede; never modify or delete past ADRs
 - Format: use template in `docs/adr/README.md`
-- Before documenting what a shared code path sends or records, check its behaviour for every provider/protocol that reaches it (read the library source), state guarantees with their actual scope, and when a fix changes behaviour, update docs/, wiki/, README and same-branch ADRs in the same change (CRF-005, CRF-007, CRF-011)
+- Before documenting what a shared code path sends or records, check its behaviour for every provider/protocol that reaches it (read the library source), state guarantees with their actual scope, and when a fix changes behaviour, update docs/, wiki/, README and same-branch ADRs in the same change (CRF-005, CRF-007, CRF-011) Before writing "never", "always" or "every" about a library's behaviour, list the library's other paths that do the same action (background threads, `at_exit` hooks, retries) and name which of them the claim covers (CRF-163).
 - When an ADR or comment summarises a research.md decision, take the cause, numbers and alternatives from the cited R-NNN section in the same step; every alternative listed must appear in research with the same reason (CRF-023, CRF-032)
 - Before a doc or comment says a condition is redundant, unreachable or defence in depth, remove it and run the tests, and name the Redmine methods that make it so (CRF-129)
 

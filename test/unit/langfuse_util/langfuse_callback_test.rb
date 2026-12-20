@@ -5,6 +5,7 @@ require File.expand_path("../../../test_helper", __FILE__)
 # (open_ai_test.rb, anthropic_test.rb, gemini_test.rb, azure_open_ai_test.rb).
 class LangfuseCallbackTest < ActiveSupport::TestCase
   include RedmineAiHelper
+  include RedmineAiHelper::TestSupport::LangfuseSendFailures
 
   def setup
     @project = Project.find(1)
@@ -227,6 +228,35 @@ class LangfuseCallbackTest < ActiveSupport::TestCase
         chat_instance = CallbackCapture.new([ user_msg, assistant_msg ])
         create_agent_with_langfuse(mock_langfuse).send(:setup_langfuse_callbacks, chat_instance, provider: provider)
         chat_instance.fire_end_message(assistant_msg)
+      end
+    end
+  end
+
+  context "setup_langfuse_callbacks with a failing send" do
+    setup do
+      @log = enable_langfuse(response: :success, batch_size: 100)
+      @wrapper = RedmineAiHelper::LangfuseUtil::LangfuseWrapper.new(input: "q")
+      @wrapper.create_span(name: "user_request", input: "q")
+      Langfuse::Client.instance.events.clear
+      user_msg = create_mock_message(role: :user, content: "q")
+      @assistant_msg = create_mock_message(role: :assistant, content: "a")
+      @chat = CallbackCapture.new([ user_msg, @assistant_msg ])
+      create_agent_with_langfuse(@wrapper).send(:setup_langfuse_callbacks, @chat)
+    end
+
+    # batch_size 1 fails the generation creation, 2 the generation update.
+    { "generation_create" => 1, "generation_update" => 2 }.each do |operation, batch_size|
+      should "not raise out of after_message when the #{operation} send fails, and stop sending" do
+        Langfuse.configuration.batch_size = batch_size
+        stub_langfuse_http(:gone)
+
+        assert_nothing_raised { @chat.fire_end_message(@assistant_msg) }
+        assert_nothing_raised { @chat.fire_end_message(@assistant_msg) }
+
+        assert_equal 1, langfuse_requests.size
+        assert_equal 1, @log.errors.size
+        assert_includes @log.errors.first, "Langfuse #{operation} failed"
+        assert_empty Langfuse::Client.instance.events
       end
     end
   end

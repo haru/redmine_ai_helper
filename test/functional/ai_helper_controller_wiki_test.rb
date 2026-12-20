@@ -2,6 +2,7 @@ require File.expand_path("../../test_helper", __FILE__)
 
 class AiHelperControllerWikiTest < Redmine::ControllerTest
   include RedmineAiHelper::TestSupport::ConnectionErrors
+  include RedmineAiHelper::TestSupport::LangfuseSendFailures
   fixtures :projects, :users, :roles, :members, :member_roles, :wikis, :wiki_pages, :wiki_contents
 
   setup do
@@ -270,5 +271,30 @@ class AiHelperControllerWikiTest < Redmine::ControllerTest
     # Verify that is_section_edit was passed correctly to the LLM
     assert_not_nil captured_params
     assert_equal false, captured_params[:is_section_edit]
+  end
+
+  test "generate_wiki_summary should cache the summary when the Langfuse send fails" do
+    log = enable_langfuse(response: :gone, batch_size: 100)
+    RedmineAiHelper::Agents::WikiAgent.any_instance.stubs(:wiki_summary).returns("Summary despite Langfuse")
+
+    post :generate_wiki_summary, params: { id: @wiki_page.id }
+
+    assert_response :success
+    assert_equal "Summary despite Langfuse", AiHelperSummaryCache.wiki_cache(wiki_page_id: @wiki_page.id)&.content
+    assert_equal 1, log.errors.size
+  end
+
+  test "suggest_wiki_completion should return the suggestion when the Langfuse send fails" do
+    log = enable_langfuse(response: :gone, batch_size: 100)
+    RedmineAiHelper::Agents::WikiAgent.any_instance.stubs(:generate_wiki_completion).returns("Completion despite Langfuse")
+
+    @request.headers["Content-Type"] = "application/json"
+    post :suggest_wiki_completion,
+         params: { id: @project.identifier },
+         body: JSON.generate({ text: "This project documentation", cursor_position: 26 })
+
+    assert_response :success
+    assert_equal "Completion despite Langfuse", response.parsed_body["suggestion"]
+    assert_equal 1, log.errors.size
   end
 end

@@ -133,6 +133,34 @@ class AiHelperDashboardControllerTest < ActionController::TestCase
         assert_select ".ai-helper-health-report-history table.list tbody tr", 5
       end
 
+      context "history URL under a subdirectory deployment" do
+        setup do
+          user, _role = create_member_with_exact_permissions(
+            %i[view_ai_helper view_ai_helper_health_reports], project: @project
+          )
+          @request.session[:user_id] = user.id
+          User.current = User.find(user.id)
+        end
+
+        should "render data-history-url with the prefix" do
+          with_relative_url_root("/redmine") { get :index, params: { id: @project.id, tab: "health_report" } }
+
+          assert_response :success
+          assert_select "#ai-helper-health-report-history-container", 1
+          assert_select "#ai-helper-health-report-history-container[data-history-url=?]",
+                        "/redmine/projects/#{@project.identifier}/ai_helper/health_reports"
+        end
+
+        should "render data-history-url without a prefix on a root deployment" do
+          get :index, params: { id: @project.id, tab: "health_report" }
+
+          assert_response :success
+          assert_select "#ai-helper-health-report-history-container", 1
+          assert_select "#ai-helper-health-report-history-container[data-history-url=?]",
+                        "/projects/#{@project.identifier}/ai_helper/health_reports"
+        end
+      end
+
       should "handle empty health report history" do
         # Clean up all reports
         AiHelperHealthReport.where(project: @project).destroy_all

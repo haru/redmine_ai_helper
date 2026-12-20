@@ -243,3 +243,18 @@ A concrete, checkable rule to apply when generating future code.
 | [CRF-157](./157-adr-and-comments-diverged-from-code-and-research.md) | ADR-085, research, YARD and wiki text diverged from the code and from research.md | doc-comment | Local AI review | Not yet |
 | [CRF-158](./158-spent-time-omission-written-four-ways-and-test-setup-duplicated.md) | The spent-time omission and the member-login test setup were written several different ways | readability | Local AI review | Not yet |
 | [CRF-159](./159-journal-count-test-missed-role-hidden-custom-field-changes.md) | Journal-count test covered private notes but not role-hidden custom-field changes | test-gap | GitHub Copilot | Not yet |
+| [CRF-160](./160-send-failures-missed-response-parsing-errors.md) | SEND_FAILURES missed the response-parsing errors of Net::HTTP | error-handling | Local AI review | AGENTS.md |
+| [CRF-161](./161-tests-raced-the-gems-periodic-flush-thread.md) | Send-failure tests could race the Langfuse gem's periodic flush thread | test-gap | Local AI review | Not yet |
+| [CRF-162](./162-failure-matrix-did-not-match-requirement-or-label.md) | The failure matrix skipped FR-009 kinds for #chat and its label overstated where sends failed | test-gap | Local AI review | Not yet |
+| [CRF-163](./163-langfuse-failure-docs-overstated-scope.md) | README, ADR and comments overstated what the Langfuse send-failure handling covers | doc-comment | Local AI review | AGENTS.md |
+| [CRF-164](./164-langfuse-test-helper-manual-teardown-and-lax-input.md) | The Langfuse test helper needed manual teardown in every caller and accepted any class | readability | Local AI review | AGENTS.md |
+| [CRF-165](./165-e2e-setup-and-teardown-hid-causes.md) | E2E setup was not repeatable and its teardown and reporters hid or replaced the real error | error-handling | Local AI review | Not yet |
+| [CRF-166](./166-e2e-assertions-could-pass-vacuously.md) | E2E assertions and recorder checks could pass without the behaviour they claim to verify | test-gap | Local AI review | Not yet |
+| [CRF-167](./167-e2e-docs-and-comments-overstated.md) | E2E docs and comments claimed more isolation and coverage than the code gives | doc-comment | Local AI review | Not yet |
+| [CRF-168](./168-relative-root-test-helper-not-used-and-restore-inexact.md) | The shared relative-root test helper was bypassed by three functional tests and restored state inexactly | test-gap | Local AI review | Not yet |
+| [CRF-169](./169-js-and-unit-tests-had-no-op-and-duplicate-cases.md) | Some new tests checked nothing, repeated each other or leaked page state | test-gap | Local AI review | Not yet |
+| [CRF-170](./170-wiki-completion-endpoint-missing-guard.md) | Wiki completion posted to `undefined` when `config.endpoint` was missing | error-handling | Local AI review | Not yet |
+| [CRF-171](./171-backstory-link-instruction-without-root-path.md) | Two agent backstories still told the LLM to start links with "/" | edge-case | Local AI review | Not yet |
+| [CRF-172](./172-adr-and-comments-diverged-from-research-and-code.md) | ADR-088 and several comments did not match research, code or each other | doc-comment | Local AI review | Not yet |
+| [CRF-173](./173-secret-filter-docs-overstated-scope.md) | Secret log filter docs overstated what the filters cover (MySQL SQL text, core parameters) | doc-comment | Local AI review | Not yet |
+| [CRF-174](./174-secret-filter-test-teardown-and-contract-gaps.md) | Secret filter tests had a nil-absorbing `&.`, a single-failure teardown and a half-tested contract | test-gap | Local AI review | Not yet |

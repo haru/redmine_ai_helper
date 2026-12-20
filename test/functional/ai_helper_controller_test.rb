@@ -2,6 +2,7 @@ require_relative "../test_helper"
 
 class AiHelperControllerTest < ActionController::TestCase
   include RedmineAiHelper::TestSupport::ConnectionErrors
+  include RedmineAiHelper::TestSupport::LangfuseSendFailures
   fixtures :projects, :issues, :issue_statuses, :trackers, :enumerations, :users, :issue_categories, :versions, :custom_fields, :custom_values, :groups_users, :members, :member_roles, :roles, :user_preferences, :issue_statuses, :wikis, :wiki_pages, :wiki_contents, :enabled_modules, :journals
 
   # Add an assistant answer with the given web search sources to the conversation.
@@ -430,6 +431,63 @@ class AiHelperControllerTest < ActionController::TestCase
         saved = AiHelperMessage.where(role: "assistant").order(:id).last.reload
         assert_equal "The answer", saved.content
         assert_equal [ citation("https://example.com/a", "Page A"), citation("https://example.com/b") ], saved.web_citations
+      end
+    end
+
+    context "with a failing Langfuse send" do
+      setup do
+        @log = enable_langfuse(response: :gone, batch_size: 100)
+      end
+
+      should "save the chat answer with its citations from #call_llm" do
+        citations = [ citation("https://example.com/a", "Page A") ]
+        RedmineAiHelper::Agents::LeaderAgent.any_instance.stubs(:perform_user_request).returns("The answer")
+        RedmineAiHelper::Agents::LeaderAgent.any_instance.stubs(:citations).returns(citations)
+
+        post :chat, params: { id: @project.id, ai_helper_message: { content: "Hello AI" } }
+        post :call_llm, params: { id: @project.id, controller_name: "issues", action_name: "show", content_id: 1, additional_info: { key: "value" } }
+
+        saved = AiHelperMessage.where(role: "assistant").order(:id).last.reload
+        assert_equal "The answer", saved.content
+        assert_equal citations, saved.web_citations
+        assert_equal 1, @log.errors.size
+      end
+
+      should "cache the issue summary" do
+        RedmineAiHelper::Agents::IssueReadAgent.any_instance.stubs(:issue_summary).returns("Summary despite Langfuse")
+
+        post :generate_issue_summary, params: { id: 1 }
+
+        assert_response :success
+        assert_equal "Summary despite Langfuse", AiHelperSummaryCache.issue_cache(issue_id: 1)&.content
+        assert_equal 1, @log.errors.size
+      end
+
+      should "save the health report and announce it without an error" do
+        RedmineAiHelper::Tools::ProjectTools.any_instance.stubs(:get_metrics)
+            .returns({ issue_statistics: { total_issues: 0 } })
+        RedmineAiHelper::Agents::ProjectAgent.any_instance.stubs(:think_chat).returns("Report despite Langfuse")
+        Rails.cache.stubs(:delete)
+        Rails.cache.stubs(:write)
+
+        get :generate_project_health, params: { id: @project.id }
+
+        assert_response :success
+        saved = AiHelperHealthReport.for_project(@project.id).by_user(@user.id).sorted.first
+        assert_equal "Report despite Langfuse", saved&.health_report
+        assert_includes @response.body, %(data: {"report_id": #{saved.id}})
+        assert_not_includes @response.body, "410 Gone"
+        assert_equal 1, @log.errors.size
+      end
+
+      should "return the inline completion" do
+        RedmineAiHelper::Agents::IssueReadAgent.any_instance.stubs(:generate_text_completion).returns("Completion despite Langfuse")
+
+        post_completion(:omitted, context_type: "description")
+
+        assert_response :success
+        assert_equal "Completion despite Langfuse", JSON.parse(response.body)["suggestion"]
+        assert_equal 1, @log.errors.size
       end
     end
 
@@ -3062,6 +3120,35 @@ class AiHelperControllerTest < ActionController::TestCase
 
         assert_response :success
         assert_not_includes @response.body, "event: interactive_options"
+      end
+    end
+
+    context "sub-issue draft tracker select URL" do
+      setup do
+        sign_in_project_member(%i[add_issues manage_subtasks])
+        drafts = [ "Draft 1", "Draft 2" ].map do |subject|
+          Issue.new(subject: subject, project: Issue.find(1).project, author: User.find(1), tracker_id: 1)
+        end
+        RedmineAiHelper::Llm.any_instance.stubs(:generate_sub_issues).returns(drafts)
+      end
+
+      should "give every tracker select the prefixed assignable-users URL and no data-project-id" do
+        with_relative_url_root("/redmine") { post_generate_sub_issues }
+
+        assert_response :success
+        assert_select "select.sub-issue-tracker-select", 2
+        assert_select "select.sub-issue-tracker-select[data-assignable-users-url=?]",
+                      "/redmine/projects/#{Issue.find(1).project_id}/ai_helper/assignable_users", 2
+        assert_select "select.sub-issue-tracker-select[data-project-id]", 0
+      end
+
+      should "give every tracker select the unprefixed URL on a root deployment" do
+        post_generate_sub_issues
+
+        assert_response :success
+        assert_select "select.sub-issue-tracker-select[data-assignable-users-url=?]",
+                      "/projects/#{Issue.find(1).project_id}/ai_helper/assignable_users", 2
+        assert_select "select.sub-issue-tracker-select[data-project-id]", 0
       end
     end
 

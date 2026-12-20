@@ -1,20 +1,20 @@
 ---
 title: Browser-Side JavaScript Tests
 type: howto
-sources: [S021, S023, S024]
-updated: 2026-08-22
+sources: [S021, S023, S024, S081]
+updated: 2026-12-16
 ---
 
 # Browser-Side JavaScript Tests
 
 As of feature 046, the repository has a real JavaScript test runner: ESLint
-10 (flat config) + Vitest 4 (jsdom) + `@vitest/coverage-v8`, wired into
+10 (flat config) + Vitest (jsdom; v4 at feature 046, `^5.0.0` in `package.json` as of 2026-12-16) + `@vitest/coverage-v8`, wired into
 `.devcontainer/regression-check.sh` and a dedicated CI job. See
 [JavaScript Quality Tooling](./js-quality-tooling.md) for the toolchain and
 [Testing Classic Scripts via Dynamic Import](./classic-script-testing-strategy.md)
 for how the classic (non-module) scripts under `assets/javascripts/` get
 tested without a build step (S024). This superseded the no-runner convention
-described below.
+described below. Real-browser, real-LLM checks live in the separate Playwright suite: see [E2E Test Execution Model](./e2e-test-execution-model.md) (S081).
 
 ## Superseded: the self-contained test-file convention (pre-046)
 
