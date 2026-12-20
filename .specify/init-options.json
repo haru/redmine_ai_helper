@@ -5,5 +5,5 @@
   "here": true,
   "integration": "claude",
   "script": "sh",
-  "speckit_version": "1.5.0"
+  "speckit_version": "1.5.1"
 }
