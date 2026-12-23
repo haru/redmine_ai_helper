@@ -94,7 +94,7 @@ jobs:
             echo "## 📈 JavaScript coverage"
             jq -r '.total | "- Lines: \(.lines.pct)%\n- Statements: \(.statements.pct)%\n- Functions: \(.functions.pct)%\n- Branches: \(.branches.pct)%"' coverage-js/coverage-summary.json
           } >> "$GITHUB_STEP_SUMMARY"
-      - uses: codecov/codecov-action@v7.1.1
+      - uses: codecov/codecov-action@v7.2.0
         if: env.CODECOV_TOKEN != ''
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
@@ -188,7 +188,7 @@ jobs:
             line_rate=$(grep -oP '(?<=line-rate=")[^"]+' coverage/coverage.xml | head -1)
             awk -v r="$line_rate" 'BEGIN { printf "- Lines: %.2f%%\n", r * 100 }'
           } >> "$GITHUB_STEP_SUMMARY"
-      - uses: codecov/codecov-action@v7.1.1
+      - uses: codecov/codecov-action@v7.2.0
         if: env.CODECOV_TOKEN != ''
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
