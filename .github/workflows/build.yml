@@ -47,7 +47,7 @@ jobs:
   lint:
     runs-on: ubuntu-latest
     container:
-      image: ruby:4.0
+      image: ruby:4.1
     steps:
       - uses: actions/checkout@v7.0.1
       - name: Install RuboCop
